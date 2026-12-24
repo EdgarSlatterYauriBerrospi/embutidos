@@ -1,6 +1,8 @@
 package com.caceres.embutidos.controller;
 
 import java.util.List;
+import com.caceres.embutidos.repository.UserRepository;
+import org.springframework.security.access.AccessDeniedException;
 
 import com.caceres.embutidos.dto.SaleRequest;
 import com.caceres.embutidos.dto.SaleResponse;
@@ -25,13 +27,20 @@ public class SaleController {
 
     private final SaleService saleService;
 
-    public SaleController(SaleService saleService) {
+    private final UserRepository users;
+
+    public SaleController(SaleService saleService, UserRepository users) {
+        this.users = users;
         this.saleService = saleService;
     }
 
     @PostMapping
     @PreAuthorize(AuthorizationRules.ADMIN_OR_EMPLOYEE)
-    public ResponseEntity<SaleResponse> createSale(@Valid @RequestBody SaleRequest request) {
+    public ResponseEntity<SaleResponse> createSale(@Valid @RequestBody SaleRequest request, Authentication authentication) {
+        if (!isAdmin(authentication) && !users.findByEmailIgnoreCase(authentication.getName())
+                .map(user -> user.getId().equals(request.userId())).orElse(false)) {
+            throw new AccessDeniedException("Venta no autorizada");
+        }
         return ResponseEntity.status(HttpStatus.CREATED).body(saleService.createSale(request));
     }
 

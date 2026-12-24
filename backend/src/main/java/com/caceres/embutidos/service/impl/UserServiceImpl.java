@@ -12,6 +12,8 @@ import com.caceres.embutidos.exception.ResourceNotFoundException;
 import com.caceres.embutidos.repository.RoleRepository;
 import com.caceres.embutidos.repository.UserRepository;
 import com.caceres.embutidos.service.UserService;
+import com.caceres.embutidos.service.NotificationService;
+import com.caceres.embutidos.entity.NotificationType;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,11 +27,15 @@ public class UserServiceImpl implements UserService {
     private final RoleRepository roleRepository;
     private final PasswordEncoder passwordEncoder;
 
+    private final NotificationService notifications;
+
     public UserServiceImpl(
+            NotificationService notifications,
             UserRepository userRepository,
             RoleRepository roleRepository,
             PasswordEncoder passwordEncoder
     ) {
+        this.notifications = notifications;
         this.userRepository = userRepository;
         this.roleRepository = roleRepository;
         this.passwordEncoder = passwordEncoder;
@@ -41,7 +47,13 @@ public class UserServiceImpl implements UserService {
         User user = new User();
         applyRequest(user, request);
         user.setPassword(encodePassword(request.password()));
-        return toResponse(userRepository.save(user));
+        user = userRepository.save(user);
+        if (Role.EMPLOYEE.equals(user.getRole().getName())) {
+            notifications.notifyAdmins(NotificationType.EMPLOYEE_REGISTERED,
+                    "Se registró a " + user.getName() + " como empleado.",
+                    "/users/" + user.getId() + "/edit", "employee:" + user.getId());
+        }
+        return toResponse(user);
     }
 
     @Override

@@ -1,6 +1,8 @@
 package com.caceres.embutidos.controller;
 
 import java.util.List;
+import com.caceres.embutidos.dto.NotificationInbox;
+import org.springframework.web.bind.annotation.RequestParam;
 
 import com.caceres.embutidos.dto.NotificationResponse;
 import com.caceres.embutidos.dto.UnreadNotificationCountResponse;
@@ -24,6 +26,18 @@ public class NotificationController {
 
     public NotificationController(NotificationService notificationService) {
         this.notificationService = notificationService;
+    }
+
+    @GetMapping("/inbox")
+    public NotificationInbox inbox(Authentication authentication, @RequestParam(required = false) Long before,
+            @RequestParam(defaultValue = "20") int size, @RequestParam(defaultValue = "false") boolean unread) {
+        return notificationService.inbox(authentication.getName(), before, size, unread);
+    }
+
+    @PatchMapping("/seen")
+    public ResponseEntity<Void> seen(Authentication authentication, @RequestParam long through) {
+        notificationService.markSeen(authentication.getName(), through);
+        return ResponseEntity.noContent().build();
     }
 
     @GetMapping

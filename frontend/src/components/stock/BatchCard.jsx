@@ -12,7 +12,7 @@ const tones = {
 
 export default function BatchCard({ batch, isAdmin }) {
   const status = batchStatus(batch)
-  return <article className="rounded-2xl border border-stone-200 bg-white p-4 sm:p-5">
+  return <article id={'batch-' + batch.id} className="target:ring-2 target:ring-[#7a2638] rounded-2xl border border-stone-200 bg-white p-4 sm:p-5">
     <div className="flex flex-wrap items-start justify-between gap-2">
       <div className="flex items-center gap-2 text-[#7a2638]"><PackageCheck size={19} aria-hidden="true" /><h3 className="font-semibold text-stone-900">Lote #{batch.id}</h3></div>
       <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${tones[status.tone]}`}>{status.label}</span>

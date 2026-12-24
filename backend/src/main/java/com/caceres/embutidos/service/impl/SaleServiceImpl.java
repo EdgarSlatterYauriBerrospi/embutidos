@@ -18,7 +18,6 @@ import com.caceres.embutidos.dto.SaleLineResponse;
 import com.caceres.embutidos.dto.SaleCancellationRequest;
 import com.caceres.embutidos.dto.SaleRequest;
 import com.caceres.embutidos.dto.SaleResponse;
-import com.caceres.embutidos.entity.NotificationType;
 import com.caceres.embutidos.entity.Product;
 import com.caceres.embutidos.entity.ProductBatch;
 import com.caceres.embutidos.entity.Sale;
@@ -154,6 +153,7 @@ public class SaleServiceImpl implements SaleService {
             stockMovementRepository.save(movement);
         }
 
+        notificationService.notifySale(sale, false);
         return toResponse(sale, details);
     }
 
@@ -255,12 +255,7 @@ public class SaleServiceImpl implements SaleService {
         sale.setCancelledBy(cancelledBy);
         sale = saleRepository.save(sale);
 
-        notificationService.notifyActiveUsers(
-                NotificationType.SALE_CANCELLED,
-                "La venta #" + id + " fue anulada.",
-                "/sales/" + id,
-                "sale:" + id
-        );
+        notificationService.notifySale(sale, true);
 
         List<SaleDetail> details = saleDetailRepository.findAll().stream()
                 .filter(detail -> id.equals(detail.getSale().getId()))

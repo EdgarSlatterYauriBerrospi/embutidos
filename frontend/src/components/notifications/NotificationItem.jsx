@@ -1,59 +1,31 @@
-import useCurrentTime from '../../hooks/useCurrentTime.js'
-import {
-  AlertTriangle,
-  CalendarClock,
-  PackageMinus,
-  PackagePlus,
-  CircleX,
-  SlidersHorizontal,
-} from 'lucide-react'
-import { Link } from 'react-router-dom'
+import { AlertTriangle, Bell, CalendarClock, PackageMinus, PackagePlus, CircleX, ShoppingBag, UserRoundPlus } from 'lucide-react'
 import { formatLocalDateTime, formatRelativeTime } from '../../utils/dateTime.js'
-import { notificationLabel } from '../../utils/notificationFormatters.js'
+import { notificationTitle } from '../../utils/notificationFormatters.js'
+import ProductImage from '../products/ProductImage.jsx'
 
-const icons = {
-  LOW_STOCK: PackageMinus,
-  EXPIRING_BATCH: CalendarClock,
-  EXPIRED_BATCH: AlertTriangle,
-  STOCK_ADJUSTMENT: SlidersHorizontal,
-  PURCHASE_REGISTERED: PackagePlus,
-  SALE_CANCELLED: CircleX,
+const styles = {
+  SALE_REGISTERED: [ShoppingBag, 'bg-emerald-100 text-emerald-800'],
+  SALE_CANCELLED: [CircleX, 'bg-red-100 text-red-800'],
+  LOW_STOCK: [PackageMinus, 'bg-amber-100 text-amber-900'],
+  EXPIRING_BATCH: [CalendarClock, 'bg-orange-100 text-orange-800'],
+  EXPIRED_BATCH: [AlertTriangle, 'bg-red-100 text-red-800'],
+  PURCHASE_REGISTERED: [PackagePlus, 'bg-blue-100 text-blue-800'],
+  EMPLOYEE_REGISTERED: [UserRoundPlus, 'bg-purple-100 text-purple-800'],
 }
 
-const unreadTones = {
-  LOW_STOCK: 'bg-[#7a2638]/8 text-[#7a2638]',
-  EXPIRING_BATCH: 'bg-amber-50 text-amber-700',
-  EXPIRED_BATCH: 'bg-red-50 text-red-700',
-  STOCK_ADJUSTMENT: 'bg-[#7a2638]/8 text-[#7a2638]',
-  PURCHASE_REGISTERED: 'bg-[#7a2638]/8 text-[#7a2638]',
-  SALE_CANCELLED: 'bg-[#7a2638]/8 text-[#7a2638]',
-}
-
-export default function NotificationItem({ notification, compact = false, onOpen }) {
-  const now = useCurrentTime()
-  const Icon = icons[notification.type] ?? AlertTriangle
-  const iconTone = notification.read
-    ? 'bg-stone-100 text-stone-400'
-    : (unreadTones[notification.type] ?? 'bg-stone-100 text-stone-600')
-  const content = (
-    <>
-      <span className={`flex shrink-0 items-center justify-center rounded-lg ${iconTone} ${compact ? 'size-8' : 'size-11'}`}>
-        <Icon size={compact ? 16 : 19} aria-hidden="true" />
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="flex items-center gap-2">
-          <span className={`${compact ? 'text-xs' : 'text-sm'} truncate font-semibold ${notification.read ? 'text-stone-600' : 'text-stone-900'}`}>{notificationLabel(notification.type)}</span>
-          {!notification.read && <span className="size-1.5 shrink-0 rounded-full bg-[#7a2638]" aria-label="No leída" />}
-        </span>
-        <span className={`mt-1 block text-stone-600 ${compact ? 'line-clamp-2 text-xs leading-4' : 'text-sm leading-5'}`}>{notification.message}</span>
-        <span title={formatLocalDateTime(notification.createdAt)} className="mt-1 block text-[11px] text-stone-400">{formatRelativeTime(notification.createdAt, now)}</span>
-      </span>
-    </>
-  )
-
-  if (notification.targetPath) {
-    return <Link to={notification.targetPath} onClick={() => onOpen?.(notification)} className={`flex gap-2.5 transition-colors hover:bg-stone-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#7a2638]/30 ${compact ? 'px-3 py-2.5' : 'rounded-2xl border border-stone-200 bg-white p-4'}`}>{content}</Link>
-  }
-
-  return <button type="button" onClick={() => onOpen?.(notification)} className={`flex w-full gap-2.5 text-left transition-colors hover:bg-stone-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#7a2638]/30 ${compact ? 'px-3 py-2.5' : 'rounded-2xl border border-stone-200 bg-white p-4'}`}>{content}</button>
+export default function NotificationItem({ item, compact, onOpen, disabled, now }) {
+  const [Icon, tone] = styles[item.type] ?? [Bell, 'bg-[#f6e9ec] text-[#7a2638]']
+  return <button type="button" onClick={() => onOpen(item)} disabled={disabled}
+    className={`flex w-full min-w-0 items-start gap-3 px-4 py-3.5 text-left transition-colors hover:bg-stone-50 active:bg-[#f5e8eb] sm:px-5 ${item.read ? 'bg-white' : 'bg-[#fff9f9]'}`}>
+    {item.imageUrl ? <span className="relative shrink-0">
+      <ProductImage imageUrl={item.imageUrl} className="size-10" />
+      <span className={`absolute -right-1 -bottom-1 grid size-5 place-items-center rounded-full ring-2 ring-white ${tone}`}><Icon size={13} /></span>
+    </span> : <span className={`grid size-10 shrink-0 place-items-center rounded-full ${tone}`}><Icon size={19} /></span>}
+    <span className="min-w-0 flex-1 wrap-anywhere">
+      <span className={`block text-sm text-stone-900 ${item.read ? 'font-normal' : 'font-semibold'}`}>{notificationTitle(item)}</span>
+      <span className={`mt-0.5 text-[13px] leading-5 text-stone-600 ${compact ? 'line-clamp-2' : 'block'}`}>{item.message}</span>
+      <time dateTime={item.createdAt} title={formatLocalDateTime(item.createdAt)} className="mt-1 block text-xs text-stone-500">{formatRelativeTime(item.createdAt, now)}</time>
+    </span>
+    {!item.read && <span className="mt-1.5 size-2 shrink-0 rounded-full bg-[#7a2638]"><span className="sr-only">No leída</span></span>}
+  </button>
 }

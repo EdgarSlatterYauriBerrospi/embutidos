@@ -1,6 +1,8 @@
 package com.caceres.embutidos.entity;
 
 import java.time.LocalDateTime;
+import java.math.BigDecimal;
+import jakarta.persistence.Index;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -23,6 +25,10 @@ import lombok.Setter;
 @Entity
 @Table(
         name = "notifications",
+        indexes = {
+                @Index(name = "idx_notification_inbox", columnList = "recipient_id,id"),
+                @Index(name = "idx_notification_event", columnList = "deduplication_key")
+        },
         uniqueConstraints = @UniqueConstraint(
                 name = "uk_notification_recipient_deduplication",
                 columnNames = {"recipient_id", "deduplication_key"}
@@ -52,6 +58,19 @@ public class Notification {
 
     @Column(name = "read_flag", nullable = false)
     private boolean read;
+
+    // Null on historical rows: read rows are implicitly seen.
+    @Column(name = "seen_flag")
+    private Boolean seen;
+
+    private Long productId;
+
+    @Column(precision = 12, scale = 2)
+    private BigDecimal amount;
+
+    public boolean wasSeen() {
+        return read || Boolean.TRUE.equals(seen);
+    }
 
     @Column(length = 120)
     private String targetPath;

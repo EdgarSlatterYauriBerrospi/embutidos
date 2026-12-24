@@ -3,6 +3,11 @@ package com.caceres.embutidos.entity;
 import java.math.BigDecimal;
 
 import jakarta.persistence.Column;
+import jakarta.persistence.PostLoad;
+import jakarta.persistence.PrePersist;
+import jakarta.persistence.PreUpdate;
+import jakarta.persistence.Transient;
+import java.util.UUID;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -56,4 +61,25 @@ public class Product {
 
     @Column(nullable = false)
     private boolean active = true;
+
+    // Rotate the alert identity only while inventory is above the threshold.
+    @Column(length = 36)
+    private String stockCycle;
+
+    @Transient
+    private boolean previouslyAboveMinimum;
+
+    @PostLoad
+    private void rememberStock() {
+        previouslyAboveMinimum = stock > minimumStock;
+    }
+
+    @PreUpdate
+    @PrePersist
+    private void trackRecovery() {
+        if ((stock > minimumStock && !previouslyAboveMinimum) || (previouslyAboveMinimum && stockCycle == null)) {
+            stockCycle = UUID.randomUUID().toString();
+        }
+        rememberStock();
+    }
 }

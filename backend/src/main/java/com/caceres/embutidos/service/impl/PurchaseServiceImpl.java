@@ -13,7 +13,6 @@ import com.caceres.embutidos.dto.PurchaseLineResponse;
 import com.caceres.embutidos.dto.PurchaseRequest;
 import com.caceres.embutidos.dto.PurchaseResponse;
 import com.caceres.embutidos.entity.Product;
-import com.caceres.embutidos.entity.NotificationType;
 import com.caceres.embutidos.entity.ProductBatch;
 import com.caceres.embutidos.entity.Purchase;
 import com.caceres.embutidos.entity.PurchaseDetail;
@@ -129,12 +128,12 @@ public class PurchaseServiceImpl implements PurchaseService {
             stockMovementRepository.save(movement);
         }
 
-        notificationService.notifyAdmins(
-                NotificationType.PURCHASE_REGISTERED,
-                "Se registró un nuevo ingreso de mercadería.",
-                "/purchases/" + purchase.getId(),
-                "purchase:" + purchase.getId()
-        );
+        long units = lines.stream().mapToLong(line -> line.item().quantity()).sum();
+        Product single = lines.stream().allMatch(line -> line.product().equals(lines.getFirst().product()))
+                ? lines.getFirst().product() : null;
+        String quantity = units == 1 ? "Se registró 1 unidad" : "Se registraron " + units + " unidades";
+        notificationService.notifyPurchase(purchase.getId(), single == null ? null : single.getId(),
+                quantity + (single == null ? " de mercadería." : " de " + single.getName() + "."));
 
         return toResponse(purchase, details);
     }

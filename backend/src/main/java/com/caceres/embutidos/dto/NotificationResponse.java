@@ -10,6 +10,9 @@ public record NotificationResponse(
         String message,
         Instant createdAt,
         boolean read,
-        String targetPath
+        String targetPath,
+        boolean seen,
+        java.math.BigDecimal amount,
+        String imageUrl
 ) {
 }

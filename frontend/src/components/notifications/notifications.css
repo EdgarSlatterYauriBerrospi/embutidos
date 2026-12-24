@@ -1,0 +1,53 @@
+html:has(.notification-panel[open]) {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+.notification-panel {
+  position: fixed;
+  inset: auto 0 0;
+  margin: 0;
+  width: 100%;
+  max-width: 100%;
+  max-height: 80dvh;
+  border: 0;
+  border-radius: 24px 24px 0 0;
+  padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  background: white;
+  color: #292524;
+  box-shadow: 0 -8px 40px #48231f18;
+  overflow: hidden;
+}
+
+.notification-panel > div { max-height: calc(80dvh - env(safe-area-inset-bottom)); }
+.notification-panel::backdrop { background: #29101655; }
+
+@media (min-width: 48rem) {
+  .notification-panel {
+    inset: var(--bell-top) var(--bell-right) auto auto;
+    width: min(25rem, 100vw - 2rem);
+    max-height: calc(100dvh - var(--bell-top) - 1rem);
+    border-radius: 18px;
+    border: 1px solid #e7e5e4;
+    padding: 0;
+    box-shadow: 0 12px 36px #48231f20;
+  }
+  .notification-panel > div { max-height: inherit; }
+  .notification-panel::backdrop { background: transparent; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .notification-panel[open] { animation: show-notifications 220ms ease-out; }
+  .notification-panel::backdrop { animation: notification-fade 180ms ease-out; }
+  @keyframes show-notifications { from { transform: translateY(100%); opacity: 0; } }
+  @keyframes notification-fade { from { opacity: 0; } }
+  @media (min-width: 48rem) {
+    .notification-panel[open] { animation-name: notification-fade; }
+  }
+}
+
+.notification-panel .notification-close:focus-visible {
+  outline: 2px solid #7a2638;
+  outline-offset: -6px;
+  background: #f7f5f0;
+}

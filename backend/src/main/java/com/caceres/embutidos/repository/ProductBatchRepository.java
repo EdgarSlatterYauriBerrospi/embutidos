@@ -11,6 +11,15 @@ import java.util.List;
 public interface ProductBatchRepository extends JpaRepository<ProductBatch, Long> {
 
     @Query("""
+            select b from ProductBatch b join fetch b.product
+            where b.active = true and b.quantity > 0 and b.expirationDate <= :limitDate
+            and not exists (select n.id from Notification n where n.recipient.id = :recipient
+                and n.deduplicationKey = concat(case when b.expirationDate < :today
+                    then 'EXPIRED_BATCH:batch:' else 'EXPIRING_BATCH:batch:' end, cast(b.id as string)))
+            """)
+    List<ProductBatch> pendingAlerts(Long recipient, LocalDate today, LocalDate limitDate);
+
+    @Query("""
             select batch from ProductBatch batch
             join fetch batch.product
             where batch.active = true

@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { Link, useLocation, useParams } from 'react-router-dom'
 import { ArrowLeft, Boxes, TriangleAlert } from 'lucide-react'
 import useAuth from '../hooks/useAuth.js'
 import useStockProduct from '../hooks/useStockProduct.js'
@@ -19,6 +19,12 @@ const tabs = [
 function StockRecords({ productId, tab, user }) {
   const isAdmin = user?.role === 'ADMIN'
   const { items, users, loading, error, reload } = useStockRecords(productId, tab, isAdmin)
+  const { hash } = useLocation()
+  useEffect(() => {
+    if (!loading && tab === 'batches' && hash.startsWith('#batch-')) {
+      document.getElementById(hash.slice(1))?.scrollIntoView({ block: 'center' })
+    }
+  }, [loading, items, tab, hash])
   let content
   if (loading) content = <ProductFeedback kind="loading" message={tab === 'batches' ? 'Cargando lotes…' : 'Cargando movimientos…'} />
   else if (error) content = <ProductFeedback kind="error" message={error} onRetry={reload} />

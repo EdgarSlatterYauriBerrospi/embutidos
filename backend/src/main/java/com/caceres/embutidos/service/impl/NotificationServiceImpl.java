@@ -1,215 +1,154 @@
 package com.caceres.embutidos.service.impl;
 
 import com.caceres.embutidos.config.BusinessTime;
-
-import java.time.LocalDate;
-import java.time.temporal.ChronoUnit;
-import java.util.List;
-
+import com.caceres.embutidos.dto.NotificationInbox;
 import com.caceres.embutidos.dto.NotificationResponse;
-import com.caceres.embutidos.entity.Notification;
-import com.caceres.embutidos.entity.NotificationType;
-import com.caceres.embutidos.entity.Product;
-import com.caceres.embutidos.entity.ProductBatch;
-import com.caceres.embutidos.entity.Role;
-import com.caceres.embutidos.entity.User;
+import com.caceres.embutidos.entity.*;
 import com.caceres.embutidos.exception.ResourceNotFoundException;
-import com.caceres.embutidos.repository.NotificationRepository;
-import com.caceres.embutidos.repository.ProductBatchRepository;
-import com.caceres.embutidos.repository.ProductRepository;
-import com.caceres.embutidos.repository.UserRepository;
+import com.caceres.embutidos.repository.*;
 import com.caceres.embutidos.service.NotificationService;
+import com.caceres.embutidos.service.impl.NotificationPublisher.Event;
+import java.time.temporal.ChronoUnit;
+import java.util.*;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
+@Transactional
 public class NotificationServiceImpl implements NotificationService {
-
-    private final NotificationRepository notificationRepository;
-    private final UserRepository userRepository;
-    private final ProductRepository productRepository;
-    private final ProductBatchRepository productBatchRepository;
-
+    private final NotificationRepository notifications;
+    private final UserRepository users;
+    private final ProductRepository products;
+    private final ProductBatchRepository batches;
     private final BusinessTime time;
+    private final NotificationPublisher publisher;
 
-    public NotificationServiceImpl(
-            BusinessTime time,
-            NotificationRepository notificationRepository,
-            UserRepository userRepository,
-            ProductRepository productRepository,
-            ProductBatchRepository productBatchRepository
-    ) {
+    public NotificationServiceImpl(NotificationRepository notifications, UserRepository users,
+            ProductRepository products, ProductBatchRepository batches, BusinessTime time,
+            NotificationPublisher publisher) {
+        this.notifications = notifications;
+        this.users = users;
+        this.products = products;
+        this.batches = batches;
         this.time = time;
-        this.notificationRepository = notificationRepository;
-        this.userRepository = userRepository;
-        this.productRepository = productRepository;
-        this.productBatchRepository = productBatchRepository;
+        this.publisher = publisher;
     }
 
-    @Override
-    @Transactional
-    public List<NotificationResponse> getNotifications(String userEmail) {
-        User user = requireActiveUser(userEmail);
-        synchronizeOperationalAlerts(user);
-        return notificationRepository.findByRecipientIdOrderByCreatedAtDesc(user.getId()).stream()
-                .map(this::toResponse)
-                .toList();
+    private static boolean admin(User user) {
+        return Role.ADMIN.equals(user.getRole().getName());
     }
 
-    @Override
-    @Transactional
-    public long getUnreadCount(String userEmail) {
-        User user = requireActiveUser(userEmail);
-        synchronizeOperationalAlerts(user);
-        return notificationRepository.countByRecipientIdAndReadFalse(user.getId());
+    private User recipient(String email) {
+        // Serialize alert generation and state changes for this recipient only.
+        return users.findForUpdateByEmailIgnoreCase(email).filter(User::isActive)
+                .orElseThrow(() -> new ResourceNotFoundException("Usuario no disponible."));
     }
 
-    @Override
-    @Transactional
-    public NotificationResponse markAsRead(Long notificationId, String userEmail) {
-        User user = requireActiveUser(userEmail);
-        Notification notification = notificationRepository
-                .findByIdAndRecipientId(notificationId, user.getId())
-                .orElseThrow(() -> new ResourceNotFoundException(
-                        "Notification not found with id: " + notificationId
-                ));
-        notification.setRead(true);
-        return toResponse(notificationRepository.save(notification));
-    }
-
-    @Override
-    @Transactional
-    public void markAllAsRead(String userEmail) {
-        User user = requireActiveUser(userEmail);
-        List<Notification> notifications = notificationRepository
-                .findByRecipientIdOrderByCreatedAtDesc(user.getId());
-        notifications.stream()
-                .filter(notification -> !notification.isRead())
-                .forEach(notification -> notification.setRead(true));
-        notificationRepository.saveAll(notifications);
-    }
-
-    @Override
-    @Transactional
-    public void notifyActiveUsers(
-            NotificationType type,
-            String message,
-            String targetPath,
-            String eventKey
-    ) {
-        userRepository.findAll().stream()
-                .filter(User::isActive)
-                .forEach(user -> createIfMissing(
-                        user,
-                        type,
-                        message,
-                        targetPath,
-                        type.name() + ":" + eventKey
-                ));
-    }
-
-    @Override
-    @Transactional
-    public void notifyAdmins(
-            NotificationType type,
-            String message,
-            String targetPath,
-            String eventKey
-    ) {
-        userRepository.findAll().stream()
-                .filter(User::isActive)
-                .filter(user -> Role.ADMIN.equals(user.getRole().getName()))
-                .forEach(user -> createIfMissing(
-                        user,
-                        type,
-                        message,
-                        targetPath,
-                        type.name() + ":" + eventKey
-                ));
-    }
-
-    private void synchronizeOperationalAlerts(User user) {
-        productRepository.findAll().stream()
-                .filter(Product::isActive)
-                .filter(product -> product.getStock() <= product.getMinimumStock())
-                .forEach(product -> createIfMissing(
-                        user,
-                        NotificationType.LOW_STOCK,
-                        product.getName() + " tiene stock bajo (" + product.getStock() + ").",
-                        "/stock/" + product.getId(),
-                        "LOW_STOCK:product:" + product.getId() + ":stock:" + product.getStock()
-                ));
-
-        LocalDate today = time.today();
-        productBatchRepository.findAll().stream()
-                .filter(ProductBatch::isActive)
-                .filter(batch -> batch.getQuantity() > 0)
-                .forEach(batch -> synchronizeBatchAlert(user, batch, today));
-    }
-
-    private void synchronizeBatchAlert(User user, ProductBatch batch, LocalDate today) {
-        long days = ChronoUnit.DAYS.between(today, batch.getExpirationDate());
-        if (days < 0) {
-            createIfMissing(
-                    user,
-                    NotificationType.EXPIRED_BATCH,
-                    "El lote #" + batch.getId() + " de " + batch.getProduct().getName() + " está vencido.",
-                    "/stock/" + batch.getProduct().getId(),
-                    "EXPIRED_BATCH:batch:" + batch.getId()
-            );
-        } else if (days <= 30) {
-            createIfMissing(
-                    user,
-                    NotificationType.EXPIRING_BATCH,
-                    "El lote #" + batch.getId() + " de " + batch.getProduct().getName()
-                            + " vence en " + days + (days == 1 ? " día." : " días."),
-                    "/stock/" + batch.getProduct().getId(),
-                    "EXPIRING_BATCH:batch:" + batch.getId()
-            );
+    private User synchronize(String email) {
+        User user = recipient(email);
+        for (Product product : products.findLowStock(user.getId())) {
+            int units = product.getStock();
+            String label = units == 1 ? "Solo queda 1 unidad de " : "Quedan " + units + " unidades de ";
+            publisher.deliver(new Event(NotificationType.LOW_STOCK, label + product.getName() + ".",
+                    "/stock/" + product.getId(), "product:" + product.getId() + ":" + product.getStockCycle(),
+                    product.getId(), null), user);
         }
-    }
-
-    private void createIfMissing(
-            User recipient,
-            NotificationType type,
-            String message,
-            String targetPath,
-            String deduplicationKey
-    ) {
-        if (notificationRepository.existsByRecipientIdAndDeduplicationKey(
-                recipient.getId(),
-                deduplicationKey
-        )) {
-            return;
-        }
-
-        Notification notification = new Notification();
-        notification.setRecipient(recipient);
-        notification.setType(type);
-        notification.setMessage(message);
-        notification.setTargetPath(targetPath);
-        notification.setDeduplicationKey(deduplicationKey);
-        notification.setCreatedAt(time.timestamp());
-        notificationRepository.save(notification);
-    }
-
-    private User requireActiveUser(String email) {
-        User user = userRepository.findByEmailIgnoreCase(email)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found: " + email));
-        if (!user.isActive()) {
-            throw new ResourceNotFoundException("Active user not found: " + email);
+        var today = time.today();
+        for (ProductBatch batch : batches.pendingAlerts(user.getId(), today, today.plusDays(30))) {
+            long days = ChronoUnit.DAYS.between(today, batch.getExpirationDate());
+            Product product = batch.getProduct();
+            String status = days < 0 ? " ha vencido." : days == 0 ? " vence hoy."
+                    : days == 1 ? " vence mañana." : " vence en " + days + " días.";
+            publisher.deliver(new Event(days < 0 ? NotificationType.EXPIRED_BATCH : NotificationType.EXPIRING_BATCH,
+                    "El lote #" + batch.getId() + " de " + product.getName() + status,
+                    "/stock/" + product.getId() + "#batch-" + batch.getId(), "batch:" + batch.getId(),
+                    product.getId(), null), user);
         }
         return user;
     }
 
-    private NotificationResponse toResponse(Notification notification) {
-        return new NotificationResponse(
-                notification.getId(),
-                notification.getType(),
-                notification.getMessage(),
-                time.instant(notification.getCreatedAt()),
-                notification.isRead(),
-                notification.getTargetPath()
-        );
+    @Override
+    public NotificationInbox inbox(String email, Long before, int size, boolean unread) {
+        User user = before == null ? synchronize(email) : recipient(email);
+        var counts = notifications.counts(user.getId(), admin(user));
+        int limit = Math.clamp(size, 0, 50);
+        List<Notification> rows = limit == 0 ? List.of() : notifications.page(user.getId(), admin(user),
+                before == null ? Long.MAX_VALUE : before, unread, PageRequest.of(0, limit + 1));
+        return new NotificationInbox(responses(rows.subList(0, Math.min(limit, rows.size()))),
+                rows.size() > limit, counts.getThrough(), counts.getUnseen(), counts.getUnread());
+    }
+
+    @Override
+    public List<NotificationResponse> getNotifications(String email) {
+        User user = synchronize(email);
+        return responses(notifications.page(user.getId(), admin(user), Long.MAX_VALUE, false, Pageable.unpaged()));
+    }
+
+    @Override
+    public long getUnreadCount(String email) {
+        return inbox(email, null, 0, false).unread();
+    }
+
+    @Override
+    public void markSeen(String email, long through) {
+        User user = recipient(email);
+        notifications.seeThrough(user.getId(), admin(user), through);
+    }
+
+    @Override
+    public NotificationResponse markAsRead(Long id, String email) {
+        User user = recipient(email);
+        var row = notifications.visible(user.getId(), admin(user), id)
+                .orElseThrow(() -> new ResourceNotFoundException("Notificación no disponible."));
+        row.setRead(true);
+        row.setSeen(true);
+        return responses(List.of(row)).getFirst();
+    }
+
+    @Override
+    public void markAllAsRead(String email) {
+        User user = recipient(email);
+        boolean admin = admin(user);
+        notifications.readThrough(user.getId(), admin, notifications.counts(user.getId(), admin).getThrough());
+    }
+
+    @Override
+    public void notifySale(Sale sale, boolean cancelled) {
+        User owner = sale.getRegisteredBy();
+        String method = sale.getPaymentMethod() == PaymentMethod.CASH ? "en efectivo" : "mediante Yape o Plin";
+        String message = cancelled ? sale.getCancelledBy().getName() + " anuló la venta #" + sale.getId() + "."
+                : owner.getName() + " registró una venta " + method + ".";
+        publisher.publish(new Event(cancelled ? NotificationType.SALE_CANCELLED : NotificationType.SALE_REGISTERED,
+                message, "/sales/" + sale.getId(), "sale:" + sale.getId(), null, sale.getTotal()),
+                user -> admin(user) || user.getId().equals(owner.getId()));
+    }
+
+    @Override
+    public void notifyPurchase(Long id, Long productId, String message) {
+        publisher.publish(new Event(NotificationType.PURCHASE_REGISTERED, message, "/purchases/" + id,
+                "purchase:" + id, productId, null), NotificationServiceImpl::admin);
+    }
+
+    @Override
+    public void notifyAdmins(NotificationType type, String message, String targetPath, String eventKey) {
+        publisher.publish(new Event(type, message, targetPath, eventKey, null, null), NotificationServiceImpl::admin);
+    }
+
+    @Override
+    public void notifyActiveUsers(NotificationType type, String message, String targetPath, String eventKey) {
+        Long productId = type == NotificationType.STOCK_ADJUSTMENT && targetPath.matches("/stock/[0-9]+")
+                ? Long.valueOf(targetPath.substring("/stock/".length())) : null;
+        publisher.publish(new Event(type, message, targetPath, eventKey, productId, null), user -> true);
+    }
+
+    private List<NotificationResponse> responses(List<Notification> rows) {
+        Map<Long, String> images = new HashMap<>();
+        var ids = rows.stream().map(Notification::getProductId).filter(Objects::nonNull).distinct().toList();
+        if (!ids.isEmpty()) products.findAllById(ids).forEach(p -> images.put(p.getId(), p.getImageUrl()));
+        return rows.stream().map(n -> new NotificationResponse(n.getId(), n.getType(), n.getMessage(),
+                time.instant(n.getCreatedAt()), n.isRead(), n.getTargetPath(), n.wasSeen(),
+                n.getAmount(), images.get(n.getProductId()))).toList();
     }
 }
