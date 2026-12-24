@@ -13,16 +13,19 @@ Recharts is installed for future reporting modules.
 npm install
 ```
 
-Copy `.env.example` to `.env.local`. For local development, leave `VITE_API_URL`
-empty and set `API_PROXY_TARGET` to the Spring Boot root URL (default:
-`http://localhost:8080`). Vite proxies `/api` requests to that backend, avoiding
-cross-origin requests. Start Spring Boot separately.
+Start Spring Boot separately. Vite forwards same-origin `/api/` requests to
+`http://localhost:8080` by default. To change the development target, copy
+`.env.example` to `.env.local`, edit `API_PROXY_TARGET` and restart Vite.
 
-For a separate API origin, set `VITE_API_URL` to its root URL, for example
-`https://api.example.com`, WITHOUT an `/api` suffix. The service supplies
-`/api/auth/login`. Direct cross-origin access requires backend CORS configuration.
-Restart Vite after changing environment variables. Vite exposes `VITE_*` values
-in the browser bundle, so do not place secrets in them.
+### Docker Compose and Railway
+
+Build from the `frontend/` directory and route traffic to container port 80.
+The official Nginx entrypoint renders `nginx.conf` at startup using `envsubst`.
+Docker Compose uses the image default `BACKEND_URL=http://backend:8080`.
+On Railway, set `BACKEND_URL=http://embutidos.railway.internal:8080` on the
+frontend service and restart it. Use an origin without a trailing slash or
+`/api` suffix. Nginx forwards the original path and query string.
+Keep the private address out of browser-visible `VITE_*` variables.
 
 ```sh
 npm run dev
@@ -232,14 +235,13 @@ cart stock caps, removal, payment-reference handling, and history authorization.
 ## API client
 
 Import the shared Axios instance from `src/services/api.js` in future service modules.
-It uses `VITE_API_URL`, a 15-second timeout, and an `Accept: application/json` header.
-Without the variable, relative request URLs use the frontend origin. The login page
+It uses same-origin `/api/` URLs, a 15-second timeout, and an `Accept: application/json` header.
+The login page
 uses `authService`; HTTP concerns stay out of presentation components.
 
 For production hosting, configure the server to serve `index.html` for frontend
 routes so direct links work with `BrowserRouter`.
-The Vite proxy applies only to `npm run dev`. In production (or preview), use an
-API origin with CORS enabled or a hosting reverse proxy for `/api`.
+The supplied Nginx configuration handles both frontend routes and the `/api/` proxy.
 
 `npm test` checks the login request/response contract, malformed responses,
 failure handling, storage selection, restoration, stale-session removal, logout,

@@ -1,9 +1,8 @@
 import axios from 'axios'
 import { restoreAuthSession } from './authSession.js'
 
-// Without VITE_API_URL, relative URLs use the current origin.
+// Vite and Nginx proxy same-origin /api requests.
 const api = axios.create({
-  baseURL: import.meta.env.VITE_API_URL,
   timeout: 15000,
   headers: { Accept: 'application/json' },
 })

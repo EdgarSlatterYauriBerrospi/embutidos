@@ -13,9 +13,12 @@ RUN npm run build
 # ---------- Runtime stage ----------
 FROM nginx:alpine
 
+ENV BACKEND_URL=http://backend:8080 \
+    NGINX_ENVSUBST_FILTER="^BACKEND_URL$"
+
 COPY --from=build /app/dist /usr/share/nginx/html
 
-COPY nginx.conf /etc/nginx/conf.d/default.conf
+COPY nginx.conf /etc/nginx/templates/default.conf.template
 
 EXPOSE 80
 
