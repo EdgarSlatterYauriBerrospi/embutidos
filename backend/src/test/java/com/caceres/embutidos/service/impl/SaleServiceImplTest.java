@@ -2,7 +2,6 @@ package com.caceres.embutidos.service.impl;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -33,6 +32,8 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
+import com.caceres.embutidos.config.BusinessTime;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -44,6 +45,7 @@ import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class SaleServiceImplTest {
+    @Spy BusinessTime time = new BusinessTime("UTC");
 
     @Mock SaleRepository saleRepository;
     @Mock SaleDetailRepository saleDetailRepository;
@@ -59,8 +61,8 @@ class SaleServiceImplTest {
     void createSaleConsumesEarliestExpiringBatchFirst() {
         User user = user();
         Product product = product(8);
-        ProductBatch later = batch(11L, product, 5, LocalDate.now().plusMonths(2));
-        ProductBatch earlier = batch(10L, product, 3, LocalDate.now().plusMonths(1));
+        ProductBatch later = batch(11L, product, 5, time.today().plusMonths(2));
+        ProductBatch earlier = batch(10L, product, 3, time.today().plusMonths(1));
 
         when(userRepository.findById(1L)).thenReturn(Optional.of(user));
         when(productRepository.findById(2L)).thenReturn(Optional.of(product));
@@ -96,8 +98,8 @@ class SaleServiceImplTest {
     void createSaleRejectsStockHeldOnlyInExpiredBatches() {
         User user = user();
         Product product = product(10);
-        ProductBatch expired = batch(10L, product, 10, LocalDate.now().minusDays(1));
-        ProductBatch available = batch(11L, product, 2, LocalDate.now().plusMonths(1));
+        ProductBatch expired = batch(10L, product, 10, time.today().minusDays(1));
+        ProductBatch available = batch(11L, product, 2, time.today().plusMonths(1));
 
         when(userRepository.findById(1L)).thenReturn(Optional.of(user));
         when(productRepository.findById(2L)).thenReturn(Optional.of(product));
@@ -114,10 +116,10 @@ class SaleServiceImplTest {
     void cancelSaleRestoresExactAllocatedBatchesAndCannotRunTwice() {
         User user = user();
         Product product = product(4);
-        ProductBatch batch = batch(10L, product, 1, LocalDate.now().plusMonths(1));
+        ProductBatch batch = batch(10L, product, 1, time.today().plusMonths(1));
         Sale sale = new Sale();
         sale.setId(20L);
-        sale.setSaleDate(LocalDateTime.now().minusHours(1));
+        sale.setSaleDate(time.timestamp().minusHours(1));
         sale.setTotal(new BigDecimal("40.00"));
         sale.setPaymentMethod(PaymentMethod.CASH);
         sale.setRegisteredBy(user);
@@ -178,12 +180,12 @@ class SaleServiceImplTest {
         return product;
     }
 
-    private static ProductBatch batch(Long id, Product product, int quantity, LocalDate expirationDate) {
+    private ProductBatch batch(Long id, Product product, int quantity, LocalDate expirationDate) {
         ProductBatch batch = new ProductBatch();
         batch.setId(id);
         batch.setProduct(product);
         batch.setQuantity(quantity);
-        batch.setEntryDate(LocalDate.now().minusDays(1));
+        batch.setEntryDate(time.today().minusDays(1));
         batch.setExpirationDate(expirationDate);
         return batch;
     }

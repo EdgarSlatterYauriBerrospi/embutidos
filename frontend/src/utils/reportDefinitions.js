@@ -13,8 +13,8 @@ export function reportDefinition(reportType) {
 }
 
 export function defaultReportDates(today = new Date()) {
-  const firstDay = new Date(today.getFullYear(), today.getMonth(), 1)
-  return { fromDate: localDateIso(firstDay), toDate: localDateIso(today) }
+  const toDate = localDateIso(today)
+  return { fromDate: toDate.slice(0, 8) + '01', toDate }
 }
 
 export function validateReportFilters(reportType, filters) {

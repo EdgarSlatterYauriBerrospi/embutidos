@@ -1,3 +1,4 @@
+import useCurrentTime from '../../hooks/useCurrentTime.js'
 import {
   AlertTriangle,
   CalendarClock,
@@ -29,6 +30,7 @@ const unreadTones = {
 }
 
 export default function NotificationItem({ notification, compact = false, onOpen }) {
+  const now = useCurrentTime()
   const Icon = icons[notification.type] ?? AlertTriangle
   const iconTone = notification.read
     ? 'bg-stone-100 text-stone-400'
@@ -44,7 +46,7 @@ export default function NotificationItem({ notification, compact = false, onOpen
           {!notification.read && <span className="size-1.5 shrink-0 rounded-full bg-[#7a2638]" aria-label="No leída" />}
         </span>
         <span className={`mt-1 block text-stone-600 ${compact ? 'line-clamp-2 text-xs leading-4' : 'text-sm leading-5'}`}>{notification.message}</span>
-        <span title={formatLocalDateTime(notification.createdAt)} className="mt-1 block text-[11px] text-stone-400">{formatRelativeTime(notification.createdAt)}</span>
+        <span title={formatLocalDateTime(notification.createdAt)} className="mt-1 block text-[11px] text-stone-400">{formatRelativeTime(notification.createdAt, now)}</span>
       </span>
     </>
   )

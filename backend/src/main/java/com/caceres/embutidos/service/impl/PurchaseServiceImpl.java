@@ -1,7 +1,8 @@
 package com.caceres.embutidos.service.impl;
 
+import com.caceres.embutidos.config.BusinessTime;
+
 import java.math.BigDecimal;
-import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -47,7 +48,10 @@ public class PurchaseServiceImpl implements PurchaseService {
     private final StockMovementRepository stockMovementRepository;
     private final NotificationService notificationService;
 
+    private final BusinessTime time;
+
     public PurchaseServiceImpl(
+            BusinessTime time,
             PurchaseRepository purchaseRepository,
             PurchaseDetailRepository purchaseDetailRepository,
             SupplierRepository supplierRepository,
@@ -57,6 +61,7 @@ public class PurchaseServiceImpl implements PurchaseService {
             StockMovementRepository stockMovementRepository,
             NotificationService notificationService
     ) {
+        this.time = time;
         this.purchaseRepository = purchaseRepository;
         this.purchaseDetailRepository = purchaseDetailRepository;
         this.supplierRepository = supplierRepository;
@@ -86,7 +91,7 @@ public class PurchaseServiceImpl implements PurchaseService {
         }
 
         Purchase purchase = new Purchase();
-        purchase.setPurchaseDate(LocalDateTime.now());
+        purchase.setPurchaseDate(time.timestamp());
         purchase.setTotal(total);
         purchase.setInvoiceNumber(request.invoiceNumber());
         purchase.setSupplier(supplier);
@@ -173,7 +178,7 @@ public class PurchaseServiceImpl implements PurchaseService {
 
         return new PurchaseResponse(
                 purchase.getId(),
-                purchase.getPurchaseDate(),
+                time.instant(purchase.getPurchaseDate()),
                 purchase.getTotal(),
                 purchase.getInvoiceNumber(),
                 purchase.getSupplier().getId(),

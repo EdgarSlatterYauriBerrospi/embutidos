@@ -18,3 +18,30 @@
     outline-offset: 4px;
   }
 }
+
+.business-shell main { overflow-wrap: anywhere; }
+
+@media (width < 64rem) {
+  .business-shell {
+    --nav-height: calc(4.625rem + env(safe-area-inset-bottom));
+
+    padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+  }
+
+  .business-shell > header { padding-top: env(safe-area-inset-top); }
+  .business-shell > main { padding-bottom: calc(var(--nav-height) + 1rem); }
+  .mobile-navigation {
+    height: var(--nav-height);
+    padding-bottom: calc(.5rem + env(safe-area-inset-bottom));
+    padding-inline: max(.5rem, env(safe-area-inset-left)) max(.5rem, env(safe-area-inset-right));
+  }
+  .business-shell main :where(input, select, textarea) { min-width: 0; max-width: 100%; }
+  .business-shell main :where(.grid > *) { min-width: 0; }
+  .business-shell main :where(button, input, select, textarea, a) { scroll-margin-block: 5rem 11rem; }
+}
+
+@media (width < 40rem) {
+  .business-shell main h1 { font-size: 1.25rem; line-height: 1.3; }
+  .business-shell main .section-banner { padding: .875rem 1rem; }
+  .section-banner .section-description { display: none; }
+}

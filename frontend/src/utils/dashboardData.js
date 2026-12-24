@@ -1,5 +1,7 @@
-import { daysUntilExpiration } from './expirationRules.js'
+import { daysUntilExpiration, localDatePlusDays } from './expirationRules.js'
 import {
+  BUSINESS_ZONE,
+  compareTimestamps,
   formatLocalDate,
   formatLocalDateTime,
   formatRelativeTime,
@@ -33,12 +35,9 @@ function createSevenDaySeries(sales, now) {
   }, new Map())
 
   return Array.from({ length: 7 }, (_, index) => {
-    const date = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (6 - index))
-    const key = toLocalDateKey(date)
+    const key = localDatePlusDays(index - 6, now)
     return {
-      day: new Intl.DateTimeFormat(LOCALE, { day: '2-digit', month: 'short' })
-        .format(date)
-        .replace('.', ''),
+      day: formatLocalDate(key),
       total: totalsByDay.get(key) ?? 0,
     }
   })
@@ -100,11 +99,7 @@ function createRecentActivity({ sales, purchases, movements }, now) {
 
   return [...saleActivity, ...purchaseActivity, ...movementActivity]
     .filter((activity) => parseLocalDateTime(activity.timestamp))
-    .sort(
-      (first, second) =>
-        parseLocalDateTime(second.timestamp).getTime() -
-        parseLocalDateTime(first.timestamp).getTime(),
-    )
+    .sort((first, second) => compareTimestamps(second.timestamp, first.timestamp))
     .slice(0, 5)
     .map((activity) => ({
       ...activity,
@@ -123,8 +118,7 @@ export function buildDashboardData(sources = {}, user, now = new Date()) {
   const movements = employeeView ? (sources.movements ?? []).filter(belongsToUser) : (sources.movements ?? [])
   const todayKey = toLocalDateKey(now)
   const currentMonthSales = completedSales.filter((sale) => {
-    const date = parseLocalDateTime(sale.saleDate)
-    return date && date.getFullYear() === now.getFullYear() && date.getMonth() === now.getMonth()
+    return toLocalDateKey(sale.saleDate)?.slice(0, 7) === todayKey.slice(0, 7)
   })
   const todaySales = completedSales.filter((sale) => toLocalDateKey(sale.saleDate) === todayKey)
   const productsById = productMap(products)
@@ -144,7 +138,7 @@ export function buildDashboardData(sources = {}, user, now = new Date()) {
   return {
     locale: LOCALE,
     currency: 'PEN',
-    periodLabel: new Intl.DateTimeFormat(LOCALE, { month: 'long', year: 'numeric' }).format(now),
+    periodLabel: new Intl.DateTimeFormat(LOCALE, { timeZone: BUSINESS_ZONE, month: 'long', year: 'numeric' }).format(now),
     summary: {
       todaySales: todaySales.reduce((total, sale) => total + numberValue(sale.total), 0),
       monthSales: currentMonthSales.reduce((total, sale) => total + numberValue(sale.total), 0),
@@ -169,11 +163,7 @@ export function buildDashboardData(sources = {}, user, now = new Date()) {
     topProducts: createTopProducts(currentMonthSales, productsById),
     recentSales: [...sales]
       .filter((sale) => parseLocalDateTime(sale.saleDate))
-      .sort(
-        (first, second) =>
-          parseLocalDateTime(second.saleDate).getTime() -
-          parseLocalDateTime(first.saleDate).getTime(),
-      )
+      .sort((first, second) => compareTimestamps(second.saleDate, first.saleDate))
       .slice(0, 5)
       .map((sale) => ({
         id: sale.id,

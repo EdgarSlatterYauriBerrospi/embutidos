@@ -16,6 +16,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
+import com.caceres.embutidos.config.BusinessTime;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.Sort;
 
@@ -26,6 +28,7 @@ import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class ReportServiceImplTest {
+    @Spy BusinessTime time = new BusinessTime("UTC");
 
     @Mock SaleRepository saleRepository;
     @Mock SaleDetailRepository saleDetailRepository;
@@ -57,6 +60,21 @@ class ReportServiceImplTest {
         LocalDate toDate = fromDate.minusDays(1);
 
         assertThrows(BusinessException.class, () -> reportService.generateSalesPdf(fromDate, toDate));
+    }
+
+    @Test
+    void reportQueriesUseInclusiveLimaDatesAndExclusiveEnd() {
+        LocalDate day = LocalDate.of(2026, 12, 31);
+        reportService.generateSalesPdf(day, day);
+        reportService.generatePurchasesPdf(day, day);
+        reportService.generateStockMovementsPdf(day, day);
+        reportService.generateExpirationsPdf(day, day);
+        var start = day.atTime(5, 0);
+        var end = start.plusDays(1);
+        org.mockito.Mockito.verify(saleRepository).findForReport(start, end);
+        org.mockito.Mockito.verify(purchaseRepository).findForReport(start, end);
+        org.mockito.Mockito.verify(stockMovementRepository).findForReport(start, end);
+        org.mockito.Mockito.verify(productBatchRepository).findExpirationsForReport(day, day);
     }
 
     private void assertPdf(byte[] content) {

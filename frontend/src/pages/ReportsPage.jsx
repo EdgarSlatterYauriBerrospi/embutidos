@@ -21,12 +21,12 @@ export default function ReportsPage() {
 
   return (
     <div className="space-y-5">
-      <header className="rounded-2xl bg-[#48231f] px-5 py-5 text-white sm:px-7 sm:py-7">
+      <header className="section-banner rounded-2xl bg-[#48231f] px-5 py-5 text-white sm:px-7 sm:py-7">
         <div className="flex items-center gap-3">
           <BarChart3 size={24} aria-hidden="true" className="text-[#e5c9a6]" />
           <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Reportes</h1>
         </div>
-        <p className="mt-2 text-sm text-[#e9d7c5]">Consulta un resumen y exporta información del negocio en PDF.</p>
+        <p className="section-description mt-2 text-sm text-[#e9d7c5]">Consulta un resumen y exporta información del negocio en PDF.</p>
       </header>
 
       <form onSubmit={submit} className="mx-auto max-w-3xl space-y-4">

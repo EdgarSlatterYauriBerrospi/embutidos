@@ -1,3 +1,4 @@
+import { compareTimestamps } from '../utils/dateTime.js'
 import { useEffect, useState } from 'react'
 import { getAllPurchases } from '../services/purchaseService.js'
 import { getAllSuppliers } from '../services/supplierService.js'
@@ -16,7 +17,7 @@ export default function usePurchases(enabled) {
         const purchases = await getAllPurchases()
         const [suppliers, users] = await Promise.allSettled([getAllSuppliers(), getAllUsers()])
         if (current) setState({
-          purchases: [...purchases].sort((a, b) => String(b.purchaseDate).localeCompare(String(a.purchaseDate))),
+          purchases: [...purchases].sort((a, b) => compareTimestamps(b.purchaseDate, a.purchaseDate)),
           suppliers: suppliers.status === 'fulfilled' ? suppliers.value : [],
           users: users.status === 'fulfilled' ? users.value : [],
           loading: false,

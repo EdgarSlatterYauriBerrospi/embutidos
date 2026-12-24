@@ -3,7 +3,7 @@ import test from 'node:test'
 import { buildDashboardData } from '../src/utils/dashboardData.js'
 import { formatRelativeTime } from '../src/utils/dateTime.js'
 
-const now = new Date(2026, 8, 29, 12, 0, 0)
+const now = new Date('2026-09-29T12:00:00Z')
 
 test('dashboard derives real metrics and seven calendar days from backend DTO values', () => {
   const data = buildDashboardData({
@@ -45,8 +45,8 @@ test('recent activity is ordered by real LocalDateTime values and uses relative 
   }, null, now)
 
   assert.deepEqual(data.recentActivity.map((item) => item.type), ['sale', 'purchase', 'movement'])
-  assert.equal(data.recentActivity[0].timeLabel, 'Hace 3 min')
-  assert.equal(data.recentActivity[1].timeLabel, 'Hace 1 h')
+  assert.equal(data.recentActivity[0].timeLabel, 'Hace 3 minutos')
+  assert.equal(data.recentActivity[1].timeLabel, 'Hace 1 hora')
   assert.equal(data.recentActivity[2].timeLabel, 'Ayer')
   assert.equal(formatRelativeTime('2026-09-29T11:59:30', now), 'Ahora')
 })

@@ -1,3 +1,4 @@
+import { compareTimestamps } from './dateTime.js'
 export const PAYMENT_METHODS = ['CASH', 'YAPE_PLIN']
 
 const INVALID_SALE_SELECTION = 'Los datos de la venta o el stock disponible cambiaron. Revisa la selección.'
@@ -43,7 +44,7 @@ export function createEmployeeSaleSequence(sales, userId) {
     sales
       .filter((sale) => String(sale.userId) === String(userId))
       .sort((first, second) => {
-        const dateOrder = String(first.saleDate ?? '').localeCompare(String(second.saleDate ?? ''))
+        const dateOrder = compareTimestamps(first.saleDate, second.saleDate)
         return dateOrder || Number(first.id) - Number(second.id)
       })
       .map((sale, index) => [String(sale.id), index + 1]),

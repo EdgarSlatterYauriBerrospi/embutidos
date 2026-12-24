@@ -1,4 +1,4 @@
-import { parseLocalDateTime } from './dateTime.js'
+import { compareTimestamps } from './dateTime.js'
 
 export const NOTIFICATION_LABELS = {
   LOW_STOCK: 'Stock bajo',
@@ -14,9 +14,5 @@ export function notificationLabel(type) {
 }
 
 export function sortNotificationsNewestFirst(notifications) {
-  return [...notifications].sort((left, right) => {
-    const leftTime = parseLocalDateTime(left.createdAt)?.getTime() ?? 0
-    const rightTime = parseLocalDateTime(right.createdAt)?.getTime() ?? 0
-    return rightTime - leftTime
-  })
+  return [...notifications].sort((left, right) => compareTimestamps(right.createdAt, left.createdAt))
 }

@@ -1,7 +1,8 @@
 package com.caceres.embutidos.service.impl;
 
+import com.caceres.embutidos.config.BusinessTime;
+
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 
@@ -29,12 +30,16 @@ public class NotificationServiceImpl implements NotificationService {
     private final ProductRepository productRepository;
     private final ProductBatchRepository productBatchRepository;
 
+    private final BusinessTime time;
+
     public NotificationServiceImpl(
+            BusinessTime time,
             NotificationRepository notificationRepository,
             UserRepository userRepository,
             ProductRepository productRepository,
             ProductBatchRepository productBatchRepository
     ) {
+        this.time = time;
         this.notificationRepository = notificationRepository;
         this.userRepository = userRepository;
         this.productRepository = productRepository;
@@ -135,7 +140,7 @@ public class NotificationServiceImpl implements NotificationService {
                         "LOW_STOCK:product:" + product.getId() + ":stock:" + product.getStock()
                 ));
 
-        LocalDate today = LocalDate.now();
+        LocalDate today = time.today();
         productBatchRepository.findAll().stream()
                 .filter(ProductBatch::isActive)
                 .filter(batch -> batch.getQuantity() > 0)
@@ -184,7 +189,7 @@ public class NotificationServiceImpl implements NotificationService {
         notification.setMessage(message);
         notification.setTargetPath(targetPath);
         notification.setDeduplicationKey(deduplicationKey);
-        notification.setCreatedAt(LocalDateTime.now());
+        notification.setCreatedAt(time.timestamp());
         notificationRepository.save(notification);
     }
 
@@ -202,7 +207,7 @@ public class NotificationServiceImpl implements NotificationService {
                 notification.getId(),
                 notification.getType(),
                 notification.getMessage(),
-                notification.getCreatedAt(),
+                time.instant(notification.getCreatedAt()),
                 notification.isRead(),
                 notification.getTargetPath()
         );

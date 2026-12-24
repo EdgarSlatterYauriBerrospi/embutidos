@@ -1,5 +1,7 @@
 package com.caceres.embutidos.service.impl;
 
+import com.caceres.embutidos.config.BusinessTime;
+
 import java.awt.Color;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -48,7 +50,6 @@ import org.springframework.transaction.annotation.Transactional;
 public class ReportServiceImpl implements ReportService {
 
     private static final DateTimeFormatter DATE_FORMAT = DateTimeFormatter.ofPattern("dd/MM/yyyy");
-    private static final DateTimeFormatter DATE_TIME_FORMAT = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
     private static final Font BRAND_FONT = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 17, new Color(115, 36, 31));
     private static final Font TITLE_FONT = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 13, Color.DARK_GRAY);
     private static final Font META_FONT = FontFactory.getFont(FontFactory.HELVETICA, 9, Color.DARK_GRAY);
@@ -66,7 +67,10 @@ public class ReportServiceImpl implements ReportService {
     private final PurchaseDetailRepository purchaseDetailRepository;
     private final StockMovementRepository stockMovementRepository;
 
+    private final BusinessTime time;
+
     public ReportServiceImpl(
+            BusinessTime time,
             SaleRepository saleRepository,
             SaleDetailRepository saleDetailRepository,
             ProductRepository productRepository,
@@ -75,6 +79,7 @@ public class ReportServiceImpl implements ReportService {
             PurchaseDetailRepository purchaseDetailRepository,
             StockMovementRepository stockMovementRepository
     ) {
+        this.time = time;
         this.saleRepository = saleRepository;
         this.saleDetailRepository = saleDetailRepository;
         this.productRepository = productRepository;
@@ -151,7 +156,7 @@ public class ReportServiceImpl implements ReportService {
     public byte[] generateExpirationsPdf(LocalDate fromDate, LocalDate toDate) {
         DateRange range = dateRange(fromDate, toDate);
         List<ProductBatch> batches = productBatchRepository.findExpirationsForReport(fromDate, toDate);
-        LocalDate today = LocalDate.now();
+        LocalDate today = time.today();
         List<List<String>> rows = batches.stream()
                 .map(batch -> List.of(
                         safe(batch.getProduct().getName()),
@@ -259,7 +264,7 @@ public class ReportServiceImpl implements ReportService {
 
             document.add(centeredParagraph("Embutidos Cáceres", BRAND_FONT, 2));
             document.add(centeredParagraph(title, TITLE_FONT, 2));
-            document.add(centeredParagraph("Generated: " + LocalDateTime.now().format(DATE_TIME_FORMAT), META_FONT, 1));
+            document.add(centeredParagraph("Generated: " + time.display(time.timestamp()), META_FONT, 1));
             document.add(centeredParagraph(period, META_FONT, 10));
 
             if (rows.isEmpty()) {
@@ -313,8 +318,8 @@ public class ReportServiceImpl implements ReportService {
         if (fromDate != null && toDate != null && toDate.isBefore(fromDate)) {
             throw new BusinessException("toDate must not be before fromDate");
         }
-        LocalDateTime fromDateTime = fromDate == null ? null : fromDate.atStartOfDay();
-        LocalDateTime toDateTimeExclusive = toDate == null ? null : toDate.plusDays(1).atStartOfDay();
+        LocalDateTime fromDateTime = fromDate == null ? null : time.startOfDay(fromDate);
+        LocalDateTime toDateTimeExclusive = toDate == null ? null : time.startOfDay(toDate.plusDays(1));
         return new DateRange(fromDate, toDate, fromDateTime, toDateTimeExclusive);
     }
 
@@ -328,7 +333,7 @@ public class ReportServiceImpl implements ReportService {
     }
 
     private String formatDateTime(LocalDateTime value) {
-        return value == null ? "-" : value.format(DATE_TIME_FORMAT);
+        return value == null ? "-" : time.display(value);
     }
 
     private String displayName(Enum<?> value) {

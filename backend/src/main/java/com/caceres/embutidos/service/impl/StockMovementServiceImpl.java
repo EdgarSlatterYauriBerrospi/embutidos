@@ -1,6 +1,7 @@
 package com.caceres.embutidos.service.impl;
 
-import java.time.LocalDateTime;
+import com.caceres.embutidos.config.BusinessTime;
+
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
@@ -38,12 +39,16 @@ public class StockMovementServiceImpl implements StockMovementService {
     private final UserRepository userRepository;
     private final NotificationService notificationService;
 
+    private final BusinessTime time;
+
     public StockMovementServiceImpl(
+            BusinessTime time,
             StockMovementRepository stockMovementRepository,
             ProductRepository productRepository,
             UserRepository userRepository,
             NotificationService notificationService
     ) {
+        this.time = time;
         this.stockMovementRepository = stockMovementRepository;
         this.productRepository = productRepository;
         this.userRepository = userRepository;
@@ -84,7 +89,7 @@ public class StockMovementServiceImpl implements StockMovementService {
 
         StockMovement movement = new StockMovement();
         movement.setQuantity(request.quantity());
-        movement.setMovementDate(LocalDateTime.now());
+        movement.setMovementDate(time.timestamp());
         movement.setReason(request.reason());
         movement.setType(request.type());
         movement.setProduct(product);
@@ -115,7 +120,7 @@ public class StockMovementServiceImpl implements StockMovementService {
         return new StockMovementResponse(
                 movement.getId(),
                 movement.getQuantity(),
-                movement.getMovementDate(),
+                time.instant(movement.getMovementDate()),
                 movement.getReason(),
                 movement.getType(),
                 movement.getProduct().getId(),

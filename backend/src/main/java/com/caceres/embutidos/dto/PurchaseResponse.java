@@ -1,12 +1,12 @@
 package com.caceres.embutidos.dto;
 
 import java.math.BigDecimal;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.List;
 
 public record PurchaseResponse(
         Long id,
-        LocalDateTime purchaseDate,
+        Instant purchaseDate,
         BigDecimal total,
         String invoiceNumber,
         Long supplierId,

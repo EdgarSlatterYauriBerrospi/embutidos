@@ -425,7 +425,7 @@ test('stock filters, batch ordering and status use raw DTO fields and calendar d
   const batches = [{ id: 2, expirationDate: '2026-09-25' }, { id: 1, expirationDate: '2026-09-18' }]
   assert.deepEqual(sortBatchesByExpiration(batches).map((batch) => batch.id), [1, 2])
   assert.deepEqual(batches.map((batch) => batch.id), [2, 1])
-  const today = new Date(2026, 8, 18)
+  const today = new Date('2026-09-18T12:00:00Z')
   const status = (quantity, expirationDate, active = true) => batchStatus({ quantity, expirationDate, active }, today).label
   assert.equal(status(1, '2026-09-18'), 'Próximo a vencer')
   assert.equal(status(1, '2026-09-17'), 'Vencido')
@@ -561,7 +561,7 @@ test('expiration batch endpoints use JWT and the requested date range', async ()
 })
 
 test('expiration statuses use local calendar days at every requested boundary', () => {
-  const today = new Date(2026, 8, 18, 23, 30)
+  const today = new Date('2026-09-19T04:30:00Z')
   const status = (date) => expirationStatus({ expirationDate: date }, today).label
   assert.equal(localDateIso(today), '2026-09-18')
   assert.equal(localDatePlusDays(30, today), '2026-10-18')
@@ -580,7 +580,7 @@ test('expiration statuses use local calendar days at every requested boundary', 
 })
 
 test('expiration filters include only active batches with remaining quantity and sort oldest first', () => {
-  const today = new Date(2026, 8, 18)
+  const today = new Date('2026-09-18T12:00:00Z')
   const batches = [
     { id: 4, productId: 9, quantity: 2, active: true, expirationDate: '2026-10-19' },
     { id: 2, productId: 9, quantity: 1, active: true, expirationDate: '2026-09-20' },
@@ -730,4 +730,26 @@ test('image field defaults to upload, preserves external URLs and validates file
   assert.match(check('a.png', 'image/png', 0), /vacía/)
   assert.equal(check('a.JPG', 'image/jpeg', 5242880), undefined)
   assert.equal(check('a.webp', 'image/webp', 200), undefined)
+})
+
+test('catalog and dashboard use the same Peruvian soles formatter', async () => {
+  const { formatProductPrice } = await import('../src/utils/productFormatters.js')
+  const { formatMoney } = await import('../src/utils/dashboardFormatters.js')
+  assert.equal(formatProductPrice, formatMoney)
+  assert.match(formatMoney(8), /^S\/\s8\.00$/)
+  assert.match(formatMoney(1234567.89), /^S\/\s1,234,567\.89$/)
+})
+
+test('history counts distinct products and keeps employee sale numbering', async () => {
+  const { default: SaleCard } = await server.ssrLoadModule('/src/components/sales/SaleCard.jsx')
+  const sale = { id: 800, userId: 3, saleDate: '2026-01-01T12:00:00', paymentMethod: 'CASH', total: 12,
+    lines: [1, 1, 2, 3, 4, 5, 6].map(productId => ({ productId })) }
+  const products = new Map(['1','2','3','4','5','6'].map(id => [id, { imageUrl: 'https://example.org/' + id }]))
+  const html = renderToString(createElement(MemoryRouter, null, createElement(SaleCard, {
+    sale, user: { userId: 3, role: 'EMPLOYEE', name: 'Julia' }, employeeNumber: 2, products,
+  })))
+  assert.match(html, /Mi venta #2/)
+  assert.match(html, /Julia/)
+  assert.equal(html.match(/<img /g).length, 4)
+  assert.match(html.replaceAll('<!-- -->', ''), /\+2/)
 })

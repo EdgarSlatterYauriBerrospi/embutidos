@@ -1,5 +1,7 @@
 package com.caceres.embutidos.service.impl;
 
+import com.caceres.embutidos.config.BusinessTime;
+
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -54,7 +56,10 @@ public class SaleServiceImpl implements SaleService {
     private final SaleBatchAllocationRepository saleBatchAllocationRepository;
     private final NotificationService notificationService;
 
+    private final BusinessTime time;
+
     public SaleServiceImpl(
+            BusinessTime time,
             SaleRepository saleRepository,
             SaleDetailRepository saleDetailRepository,
             UserRepository userRepository,
@@ -64,6 +69,7 @@ public class SaleServiceImpl implements SaleService {
             SaleBatchAllocationRepository saleBatchAllocationRepository,
             NotificationService notificationService
     ) {
+        this.time = time;
         this.saleRepository = saleRepository;
         this.saleDetailRepository = saleDetailRepository;
         this.userRepository = userRepository;
@@ -79,7 +85,7 @@ public class SaleServiceImpl implements SaleService {
     public SaleResponse createSale(SaleRequest request) {
         User user = userRepository.findById(request.userId())
                 .orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + request.userId()));
-        LocalDateTime saleDate = LocalDateTime.now();
+        LocalDateTime saleDate = time.timestamp();
 
         Map<Long, Product> products = new LinkedHashMap<>();
         Map<Long, Integer> quantities = new LinkedHashMap<>();
@@ -99,7 +105,7 @@ public class SaleServiceImpl implements SaleService {
             total = total.add(subtotal);
         }
 
-        Map<Long, List<ProductBatch>> batchesByProduct = availableBatches(products, saleDate.toLocalDate());
+        Map<Long, List<ProductBatch>> batchesByProduct = availableBatches(products, time.businessDate(saleDate));
         for (Map.Entry<Long, Product> entry : products.entrySet()) {
             int requested = quantities.get(entry.getKey());
             long availableInBatches = batchesByProduct.getOrDefault(entry.getKey(), List.of()).stream()
@@ -215,7 +221,7 @@ public class SaleServiceImpl implements SaleService {
             );
         }
 
-        LocalDateTime cancellationDate = LocalDateTime.now();
+        LocalDateTime cancellationDate = time.timestamp();
         Map<Long, Integer> restoredByProduct = new LinkedHashMap<>();
         Map<Long, Product> affectedProducts = new LinkedHashMap<>();
         for (SaleBatchAllocation allocation : allocations) {
@@ -313,14 +319,14 @@ public class SaleServiceImpl implements SaleService {
 
         return new SaleResponse(
                 sale.getId(),
-                sale.getSaleDate(),
+                time.instant(sale.getSaleDate()),
                 sale.getTotal(),
                 sale.getPaymentMethod(),
                 sale.getPaymentReference(),
                 sale.getRegisteredBy().getId(),
                 lines,
                 effectiveStatus(sale),
-                sale.getCancellationDate(),
+                time.instant(sale.getCancellationDate()),
                 sale.getCancellationReason(),
                 sale.getCancelledBy() == null ? null : sale.getCancelledBy().getId()
         );

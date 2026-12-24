@@ -1,3 +1,4 @@
+import useCurrentTime from './useCurrentTime.js'
 import { useEffect, useMemo, useState } from 'react'
 import useAuth from './useAuth.js'
 import { getDashboardSources } from '../services/dashboardService.js'
@@ -10,6 +11,7 @@ const INITIAL_STATE = {
 }
 
 export default function useDashboard() {
+  const now = useCurrentTime()
   const { user } = useAuth()
   const [state, setState] = useState(INITIAL_STATE)
 
@@ -40,8 +42,8 @@ export default function useDashboard() {
   }, [user?.role])
 
   const data = useMemo(
-    () => buildDashboardData(state.sources, user),
-    [state.sources, user],
+    () => buildDashboardData(state.sources, user, now),
+    [state.sources, user, now],
   )
 
   const errors = useMemo(() => {

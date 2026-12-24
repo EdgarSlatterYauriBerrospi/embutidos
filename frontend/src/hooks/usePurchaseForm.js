@@ -2,14 +2,7 @@ import { useRef, useState } from 'react'
 import { createPurchase } from '../services/purchaseService.js'
 import { getPurchaseError } from '../utils/purchaseError.js'
 import { validatePurchase } from '../utils/purchaseRules.js'
-
-function localDateToday() {
-  const date = new Date()
-  const year = date.getFullYear()
-  const month = String(date.getMonth() + 1).padStart(2, '0')
-  const day = String(date.getDate()).padStart(2, '0')
-  return `${year}-${month}-${day}`
-}
+import { localDateIso } from '../utils/expirationRules.js'
 
 export default function usePurchaseForm(userId, onCompleted) {
   const [supplierId, setSupplierId] = useState('')
@@ -28,7 +21,7 @@ export default function usePurchaseForm(userId, onCompleted) {
       productId: product.id,
       quantity: '1',
       unitCost: '',
-      entryDate: localDateToday(),
+      entryDate: localDateIso(),
       expirationDate: '',
     }])
     setError('')

@@ -11,9 +11,9 @@ export default function StockPage() {
   const products = filterStockProducts(allProducts, query, lowStockOnly)
 
   return <div className="space-y-5">
-    <div className="rounded-2xl bg-[#48231f] px-5 py-5 text-white sm:px-7 sm:py-7">
+    <div className="section-banner rounded-2xl bg-[#48231f] px-5 py-5 text-white sm:px-7 sm:py-7">
       <div className="flex items-center gap-3"><Boxes size={23} aria-hidden="true" className="text-[#e5c9a6]" /><h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Stock y lotes</h1></div>
-      <p className="mt-2 text-sm text-[#e9d7c5]">Consulta existencias y fechas de vencimiento.</p>
+      <p className="section-description mt-2 text-sm text-[#e9d7c5]">Consulta existencias y fechas de vencimiento.</p>
     </div>
 
     <div className="grid grid-cols-2 gap-3 sm:max-w-lg">

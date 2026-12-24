@@ -3,6 +3,28 @@ import { LoaderCircle, Package } from 'lucide-react'
 import { isSafeImageUrl, isUploadedImage } from '../../utils/productRules.js'
 import { getProductImage } from '../../services/productService.js'
 
+// Share pending and completed downloads only while the image is mounted.
+const downloads = new Map()
+
+function acquire(path) {
+  let entry = downloads.get(path)
+  if (!entry) {
+    const controller = new AbortController()
+    entry = { controller, users: 0, blob: getProductImage(path, controller.signal) }
+    downloads.set(path, entry)
+  }
+  entry.users++
+  return {
+    blob: entry.blob,
+    release() {
+      if (--entry.users === 0) {
+        entry.controller.abort()
+        downloads.delete(path)
+      }
+    },
+  }
+}
+
 function ImagePreview({ path, file, name, className, preview }) {
   const container = useRef(null)
   const [source, setSource] = useState(() => isSafeImageUrl(path) ? path : '')
@@ -10,16 +32,19 @@ function ImagePreview({ path, file, name, className, preview }) {
 
   useEffect(() => {
     if (!file && !isUploadedImage(path)) return
-    const controller = new AbortController()
+    let active = true
+    let download
     let objectUrl
     async function load() {
       try {
-        const blob = file || await getProductImage(path, controller.signal)
-        if (controller.signal.aborted) return
+        if (!active || download) return
+        if (!file) download = acquire(path)
+        const blob = file || await download.blob
+        if (!active) return
         objectUrl = URL.createObjectURL(blob)
         setSource(objectUrl)
       } catch {
-        if (!controller.signal.aborted) setStatus('failed')
+        if (active) setStatus('failed')
       }
     }
     let observer
@@ -36,7 +61,8 @@ function ImagePreview({ path, file, name, className, preview }) {
     }
     return () => {
       observer?.disconnect()
-      controller.abort()
+      active = false
+      download?.release()
       if (objectUrl) URL.revokeObjectURL(objectUrl)
     }
   }, [file, path, preview])

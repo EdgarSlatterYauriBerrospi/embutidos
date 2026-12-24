@@ -1,3 +1,4 @@
+import { calendarDay, toLocalDateKey } from './dateTime.js'
 import { sortBatchesByExpiration } from './stockRules.js'
 
 export const EXPIRATION_FILTERS = [
@@ -8,33 +9,18 @@ export const EXPIRATION_FILTERS = [
   { id: 'expired', label: 'Vencidos' },
 ]
 
-function calendarDay(date) {
-  return Date.UTC(date.getFullYear(), date.getMonth(), date.getDate())
-}
-
-function expirationDay(value) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value ?? '')) return null
-  const [year, month, day] = value.split('-').map(Number)
-  const date = new Date(Date.UTC(year, month - 1, day))
-  if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return null
-  return date.getTime()
-}
-
 export function localDateIso(date = new Date()) {
-  const year = date.getFullYear()
-  const month = String(date.getMonth() + 1).padStart(2, '0')
-  const day = String(date.getDate()).padStart(2, '0')
-  return `${year}-${month}-${day}`
+  return toLocalDateKey(date)
 }
 
 export function localDatePlusDays(days, today = new Date()) {
-  const date = new Date(calendarDay(today) + days * 86400000)
+  const date = new Date(calendarDay(localDateIso(today)) + days * 86400000)
   return date.toISOString().slice(0, 10)
 }
 
 export function daysUntilExpiration(value, today = new Date()) {
-  const expiry = expirationDay(value)
-  return expiry === null ? null : (expiry - calendarDay(today)) / 86400000
+  const expiry = calendarDay(value)
+  return expiry === null ? null : (expiry - calendarDay(localDateIso(today))) / 86400000
 }
 
 export function expirationStatus(batch, today = new Date()) {

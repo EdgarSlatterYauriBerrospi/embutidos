@@ -10,7 +10,7 @@ export default function NavigationLink({ item, variant = 'sidebar', sectionActiv
       className={({ isActive }) => {
         const active = isActive || sectionActive
         if (isBottom) {
-          return `flex min-h-14 min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-1 py-2 text-xs font-medium ${active ? 'bg-red-900/5 text-red-900' : 'text-stone-500 hover:bg-stone-50 hover:text-stone-900'}`
+          return `flex min-h-14 min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-0 py-2 text-[11px] sm:px-1 sm:text-xs font-medium ${active ? 'bg-red-900/5 text-red-900' : 'text-stone-500 hover:bg-stone-50 hover:text-stone-900'}`
         }
         return `flex min-h-11 items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium transition-colors focus-visible:outline-[#dac5a6] ${active ? 'bg-white/10 text-white ring-1 ring-white/10' : 'text-[#e3d1be] hover:bg-white/5 hover:text-white'}`
       }}

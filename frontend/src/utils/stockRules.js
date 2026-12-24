@@ -1,3 +1,4 @@
+import { calendarDay, toLocalDateKey } from './dateTime.js'
 import { filterProducts, isLowStock } from './productRules.js'
 
 export const EXPIRING_SOON_DAYS = 7
@@ -19,11 +20,9 @@ export function sortBatchesByExpiration(batches) {
 export function batchStatus(batch, today = new Date()) {
   if (!batch.active) return { label: 'Inactivo', tone: 'neutral' }
   if (Number(batch.quantity) <= 0) return { label: 'Agotado', tone: 'neutral' }
-  const current = new Date(today.getFullYear(), today.getMonth(), today.getDate())
-  const expiry = /^\d{4}-\d{2}-\d{2}$/.test(batch.expirationDate ?? '')
-    ? new Date(...batch.expirationDate.split('-').map((part, index) => Number(part) - (index === 1 ? 1 : 0)))
-    : null
-  if (!expiry || Number.isNaN(expiry.getTime())) return { label: 'Sin fecha', tone: 'neutral' }
+  const current = calendarDay(toLocalDateKey(today))
+  const expiry = calendarDay(batch.expirationDate)
+  if (expiry === null) return { label: 'Sin fecha', tone: 'neutral' }
   if (expiry < current) return { label: 'Vencido', tone: 'danger' }
   const daysUntilExpiry = Math.round((expiry - current) / 86400000)
   if (daysUntilExpiry <= EXPIRING_SOON_DAYS) return { label: 'Próximo a vencer', tone: 'warning' }
