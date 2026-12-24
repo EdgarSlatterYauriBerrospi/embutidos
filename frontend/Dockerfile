@@ -14,7 +14,8 @@ RUN npm run build
 FROM nginx:alpine
 
 ENV BACKEND_URL=http://backend:8080 \
-    NGINX_ENVSUBST_FILTER="^BACKEND_URL$"
+    NGINX_ENTRYPOINT_LOCAL_RESOLVERS=1 \
+    NGINX_ENVSUBST_FILTER="^(BACKEND_URL|NGINX_LOCAL_RESOLVERS)$"
 
 COPY --from=build /app/dist /usr/share/nginx/html
 
