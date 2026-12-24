@@ -673,3 +673,61 @@ test('user form shows read-only status and optional password on edit', () => {
   assert.match(html, /EMPLOYEE/)
   assert.doesNotMatch(html, /name="active"/)
 })
+
+test('image uploads use authenticated multipart create and update with only catalog fields', async () => {
+  saveAuthSession(session, false)
+  const imageFile = new File(['fixture'], 'sample.webp', { type: 'image/webp' })
+  const values = { ...emptyProductForm, name: 'Sample', minimumStock: '1', price: '2', stock: 99, imageFile }
+  const calls = []
+  api.defaults.adapter = async ({ url, method, data, headers }) => {
+    calls.push([method, url])
+    assert.equal(headers.get('Authorization'), 'Bearer test-token')
+    assert.ok(data instanceof FormData)
+    assert.equal(data.get('image').name, imageFile.name)
+    assert.equal(data.get('product').type, 'application/json')
+    assert.deepEqual(JSON.parse(await data.get('product').text()), {
+      name: 'Sample', minimumStock: 1, price: '2', imageUrl: null, description: null,
+    })
+    return { data: { id: 9 }, status: 200, headers: {} }
+  }
+  await productService.createProduct(values)
+  await productService.updateProduct(9, values)
+  assert.deepEqual(calls, [['post', '/api/products'], ['put', '/api/products/9']])
+})
+
+test('only dedicated image paths receive a JWT and an authenticated blob request', async () => {
+  saveAuthSession(session, false)
+  const path = '/api/products/7/image?v=76eb1930-a4f7-4ced-b3b4-27551471bcdb'
+  const photo = new Blob(['sample'], { type: 'image/jpeg' })
+  api.defaults.adapter = async (config) => {
+    assert.equal(config.url, path)
+    assert.equal(config.responseType, 'blob')
+    assert.equal(config.headers.get('Authorization'), 'Bearer test-token')
+    return { data: photo, status: 200, headers: {} }
+  }
+  assert.equal(await productService.getProductImage(path), photo)
+  for (const unsafe of ['https://example.org/photo.jpg', '//example.org', '/api/users', '/api/products/1/image/../users']) {
+    await assert.rejects(productService.getProductImage(unsafe), /ruta/)
+  }
+  const values = { ...emptyProductForm, name: 'Sample', minimumStock: '0', price: '2', imageUrl: path }
+  assert.deepEqual(validateProduct(values), {})
+  assert.equal(toProductRequest(values).imageUrl, path)
+  assert.equal(toProductRequest({ ...values, imageUrl: '' }).imageUrl, null)
+})
+
+test('image field defaults to upload, preserves external URLs and validates file limits', () => {
+  const values = { ...emptyProductForm, name: 'Sample', minimumStock: '0', price: '2' }
+  const render = (imageUrl) => renderToString(createElement(MemoryRouter, null, createElement(ProductForm, {
+    editor: { values: { ...values, imageUrl }, errors: {}, canEdit: true }, isEditing: !!imageUrl,
+  })))
+  assert.match(render(''), /type="file"/)
+  assert.match(render('https://example.org/image.png'), /URL de la imagen/)
+  assert.match(render('/api/products/5/image'), /Reemplazar imagen/)
+  const check = (name, type, size) => validateProduct({ ...values, imageFile: { name, type, size } }).imageUrl
+  assert.match(check('a.png', 'image/png', 5242881), /5 MB/)
+  assert.match(check('a.svg', 'image/svg+xml', 80), /WebP/)
+  assert.match(check('a.jpg', 'image/png', 80), /JPG/)
+  assert.match(check('a.png', 'image/png', 0), /vacía/)
+  assert.equal(check('a.JPG', 'image/jpeg', 5242880), undefined)
+  assert.equal(check('a.webp', 'image/webp', 200), undefined)
+})

@@ -27,7 +27,9 @@ export default function useProductEditor(id) {
   }, [id, revision])
 
   function change(field, value) {
-    setState((previous) => ({ ...previous, values: { ...previous.values, [field]: value } }))
+    const changes = field === 'imageUrl' ? { imageUrl: value, imageFile: null }
+      : field === 'imageFile' ? { imageFile: value, imageUrl: '' } : { [field]: value }
+    setState((previous) => ({ ...previous, values: { ...previous.values, ...changes } }))
     setErrors((previous) => ({ ...previous, [field]: undefined }))
   }
 

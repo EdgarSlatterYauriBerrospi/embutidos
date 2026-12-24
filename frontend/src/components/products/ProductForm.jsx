@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { LoaderCircle, Save, ShieldCheck } from 'lucide-react'
 import ProductFormField from './ProductFormField.jsx'
 import ProductImage from './ProductImage.jsx'
+import ProductImageField from './ProductImageField.jsx'
 import ProductFeedback from './ProductFeedback.jsx'
 
 export default function ProductForm({ editor, isEditing }) {
@@ -14,11 +15,9 @@ export default function ProductForm({ editor, isEditing }) {
     <form onSubmit={save} aria-busy={busy} className="space-y-6">
       {error && <ProductFeedback kind="error" message={error} />}
       {!canEdit && <div className="flex items-center gap-2 rounded-xl bg-stone-100 p-3 text-sm text-stone-600"><ShieldCheck size={18} aria-hidden="true" />Modo de consulta. Solo ADMIN puede modificar productos.</div>}
-      <section aria-label="Imagen del producto" className="space-y-4 rounded-2xl border border-stone-200 bg-white p-4 sm:p-6">
-        <ProductImage imageUrl={values.imageUrl} name={values.name} className="mx-auto h-44 w-full max-w-xs sm:h-52" />
-        <ProductFormField name="imageUrl" label="URL de la imagen" type="url" maxLength={2048} placeholder="https://…" value={values.imageUrl} error={errors.imageUrl} {...fieldProps} />
-        <p className="text-xs leading-5 text-stone-500">Usa una URL pública http o https. La carga de archivos aún no está disponible.</p>
-      </section>
+      {canEdit
+        ? <ProductImageField values={values} error={errors.imageUrl} {...fieldProps} />
+        : <ProductImage imageUrl={values.imageUrl} name={values.name} preview className="h-52 w-full" />}
       <section aria-label="Datos del producto" className="space-y-5 rounded-2xl border border-stone-200 bg-white p-4 sm:p-6">
         <ProductFormField name="name" label="Nombre" required value={values.name} error={errors.name} {...fieldProps} />
         <ProductFormField name="description" label="Descripción" multiline rows={3} value={values.description} {...fieldProps} />
@@ -27,7 +26,7 @@ export default function ProductForm({ editor, isEditing }) {
         {isEditing && <div className="flex items-center justify-between border-t border-stone-100 pt-4"><span className="text-sm text-stone-600">Estado</span><span className={`rounded-full px-3 py-1 text-xs font-medium ${active ? 'bg-emerald-50 text-emerald-800' : 'bg-stone-100 text-stone-600'}`}>{active ? 'Activo' : 'Inactivo'}</span></div>}
       </section>
       <div className="flex flex-wrap gap-3">
-        {canEdit && <button type="submit" disabled={busy || confirmDeactivation} className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-[#7a2638] px-5 py-3 text-sm font-semibold text-white enabled:hover:bg-[#601b2b] disabled:opacity-60">{busy ? <LoaderCircle size={18} aria-hidden="true" className="animate-spin motion-reduce:animate-none" /> : <Save size={18} aria-hidden="true" />}{busy ? 'Procesando…' : 'Guardar producto'}</button>}
+        {canEdit && <button type="submit" disabled={busy || confirmDeactivation} className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-[#7a2638] px-5 py-3 text-sm font-semibold text-white enabled:hover:bg-[#601b2b] disabled:opacity-60">{busy ? <LoaderCircle size={18} aria-hidden="true" className="animate-spin motion-reduce:animate-none" /> : <Save size={18} aria-hidden="true" />}{busy ? (values.imageFile ? 'Subiendo imagen…' : 'Procesando…') : 'Guardar producto'}</button>}
         <Link to="/products" className="inline-flex min-h-12 items-center justify-center rounded-xl border border-stone-300 px-5 py-3 text-sm font-medium text-stone-600">{canEdit ? 'Cancelar' : 'Volver'}</Link>
       </div>
       {isEditing && canEdit && (

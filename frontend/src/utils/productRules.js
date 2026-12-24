@@ -28,6 +28,21 @@ export function isSafeImageUrl(value) {
   }
 }
 
+export function isUploadedImage(value) {
+  return typeof value === 'string' && /^\/api\/products\/[1-9]\d*\/image(?:\?v=[a-f0-9-]{36})?$/.test(value)
+}
+
+export function imageFileError(file) {
+  if (!file?.size) return 'Selecciona una imagen que no esté vacía.'
+  if (file.size > 5 * 1024 * 1024) return 'La imagen no puede superar los 5 MB.'
+  const extension = file.name.split('.').pop().toLowerCase()
+  const format = extension === 'jpg' ? 'jpeg' : extension
+  if (!['jpeg', 'png', 'webp'].includes(format) || (file.type && file.type !== `image/${format}`)) {
+    return 'Elige una imagen JPG, JPEG, PNG o WebP.'
+  }
+  return ''
+}
+
 export function validateProduct(values) {
   const errors = {}
   if (!values.name.trim()) errors.name = 'Ingresa el nombre del producto.'
@@ -39,7 +54,10 @@ export function validateProduct(values) {
     errors.minimumStock = 'Ingresa una cantidad entera entre 0 y 2147483647.'
   }
   const imageUrl = values.imageUrl.trim()
-  if (imageUrl && (!isSafeImageUrl(imageUrl) || imageUrl.length > 2048)) {
+  if (values.imageFile) {
+    const error = imageFileError(values.imageFile)
+    if (error) errors.imageUrl = error
+  } else if (imageUrl && !isUploadedImage(imageUrl) && (!isSafeImageUrl(imageUrl) || imageUrl.length > 2048)) {
     errors.imageUrl = 'Usa una URL http o https de hasta 2048 caracteres.'
   }
   return errors
@@ -52,7 +70,7 @@ export function toProductRequest(values) {
     description: values.description.trim() || null,
     price: String(values.price),
     minimumStock: Number(values.minimumStock),
-    imageUrl: values.imageUrl.trim() || null,
+    imageUrl: values.imageFile ? null : values.imageUrl.trim() || null,
   }
 }
 

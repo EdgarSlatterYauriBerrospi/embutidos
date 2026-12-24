@@ -8,6 +8,7 @@ import com.caceres.embutidos.entity.Product;
 import com.caceres.embutidos.exception.ResourceNotFoundException;
 import com.caceres.embutidos.repository.ProductRepository;
 import com.caceres.embutidos.service.ProductService;
+import com.caceres.embutidos.service.ProductImageService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
@@ -18,17 +19,28 @@ public class ProductServiceImpl implements ProductService {
 
     private final ProductRepository productRepository;
 
-    public ProductServiceImpl(ProductRepository productRepository) {
+    private final ProductImageService images;
+
+    public ProductServiceImpl(ProductRepository productRepository, ProductImageService images) {
         this.productRepository = productRepository;
+        this.images = images;
     }
 
     @Override
     @Transactional
     public ProductResponse createProduct(ProductRequest request) {
+        return createProduct(request, null);
+    }
+
+    @Override
+    @Transactional
+    public ProductResponse createProduct(ProductRequest request, byte[] jpeg) {
         Product product = new Product();
         product.setStock(0);
         applyEditableFields(product, request);
-        return toResponse(productRepository.save(product));
+        product = productRepository.save(product);
+        applyImage(product, request, jpeg);
+        return toResponse(product);
     }
 
     @Override
@@ -48,9 +60,35 @@ public class ProductServiceImpl implements ProductService {
     @Override
     @Transactional
     public ProductResponse updateProduct(Long id, ProductRequest request) {
-        Product product = findProduct(id);
+        return updateProduct(id, request, null);
+    }
+
+    @Override
+    @Transactional
+    public ProductResponse updateProduct(Long id, ProductRequest request, byte[] jpeg) {
+        Product product = lockProduct(id);
         applyEditableFields(product, request);
-        return toResponse(productRepository.save(product));
+        applyImage(product, request, jpeg);
+        return toResponse(product);
+    }
+
+    private void applyImage(Product product, ProductRequest request, byte[] jpeg) {
+        if (jpeg == null) {
+            images.applyUrl(product, request.imageUrl());
+        } else {
+            images.replace(product, jpeg);
+        }
+    }
+
+    @Override
+    @Transactional
+    public void removeImage(Long id) {
+        images.applyUrl(lockProduct(id), null);
+    }
+
+    private Product lockProduct(Long id) {
+        return productRepository.findForUpdateById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("El producto no existe."));
     }
 
     @Override
@@ -71,7 +109,6 @@ public class ProductServiceImpl implements ProductService {
         product.setDescription(request.description());
         product.setPrice(request.price());
         product.setMinimumStock(request.minimumStock());
-        product.setImageUrl(request.imageUrl());
     }
 
     private ProductResponse toResponse(Product product) {
