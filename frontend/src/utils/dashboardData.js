@@ -1,3 +1,4 @@
+import { registeredByLabel } from './saleFormatters.js'
 import { daysUntilExpiration, localDatePlusDays } from './expirationRules.js'
 import {
   BUSINESS_ZONE,
@@ -19,12 +20,6 @@ function numberValue(value) {
 
 function productMap(products) {
   return new Map(products.map((product) => [String(product.id), product]))
-}
-
-function registrantLabel(userId, user) {
-  return user && String(userId) === String(user.userId)
-    ? user.name
-    : `Usuario #${userId}`
 }
 
 function createSevenDaySeries(sales, now) {
@@ -168,7 +163,7 @@ export function buildDashboardData(sources = {}, user, now = new Date()) {
       .map((sale) => ({
         id: sale.id,
         reference: `Venta #${sale.id}`,
-        registeredBy: registrantLabel(sale.userId, user),
+        registeredBy: registeredByLabel(sale, user),
         dateLabel: formatLocalDateTime(sale.saleDate),
         total: numberValue(sale.total),
         statusLabel: sale.status === 'CANCELLED' ? 'Anulada' : 'Registrada',

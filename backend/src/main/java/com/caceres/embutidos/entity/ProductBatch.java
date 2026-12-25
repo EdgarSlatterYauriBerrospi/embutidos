@@ -45,8 +45,8 @@ public class ProductBatch {
 
     @NotNull
     @DecimalMin("0.00")
-    @Digits(integer = 10, fraction = 2)
-    @Column(nullable = false, precision = 12, scale = 2)
+    @Digits(integer = 10, fraction = 12)
+    @Column(nullable = false, precision = 22, scale = 12)
     private BigDecimal purchasePrice;
 
     @Column(nullable = false)

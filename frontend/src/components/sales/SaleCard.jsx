@@ -4,7 +4,7 @@ import ProductImage from '../products/ProductImage.jsx'
 import { formatSaleDateTime, formatSaleMoney, registeredByLabel } from '../../utils/saleFormatters.js'
 import { isSaleCancelled, paymentMethodLabel } from '../../utils/saleRules.js'
 
-export default function SaleCard({ sale, user, employeeNumber, products, seller }) {
+export default function SaleCard({ sale, user, employeeNumber, products }) {
   const when = formatSaleDateTime(sale.saleDate)
   const cancelled = isSaleCancelled(sale)
   const saleLabel = user?.role === 'EMPLOYEE'
@@ -29,7 +29,7 @@ export default function SaleCard({ sale, user, employeeNumber, products, seller 
       <p className="flex items-center gap-1.5"><Clock3 size={14} />{when.date} · {when.time}</p>
       <div className="flex flex-wrap justify-between gap-2">
         <p className="flex items-center gap-1.5"><WalletCards size={14} />{paymentMethodLabel(sale.paymentMethod)}</p>
-        <p className="flex min-w-0 items-center gap-1.5 wrap-anywhere"><UserRound className="shrink-0" size={14} />{seller || registeredByLabel(sale, user)}</p>
+        <p className="flex min-w-0 items-center gap-1.5 wrap-anywhere"><UserRound className="shrink-0" size={14} />{registeredByLabel(sale, user)}</p>
       </div>
     </div>
   </Link>

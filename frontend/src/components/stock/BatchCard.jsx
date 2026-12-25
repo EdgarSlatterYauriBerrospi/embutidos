@@ -1,7 +1,7 @@
 import { CalendarDays, PackageCheck } from 'lucide-react'
 import { batchStatus } from '../../utils/stockRules.js'
 import { formatStockDate } from '../../utils/stockFormatters.js'
-import { formatProductPrice } from '../../utils/productFormatters.js'
+import { formatUnitCost } from '../../utils/money.js'
 
 const tones = {
   neutral: 'bg-stone-100 text-stone-700',
@@ -21,7 +21,7 @@ export default function BatchCard({ batch, isAdmin }) {
     <dl className="mt-3 grid grid-cols-2 gap-3 border-t border-stone-100 pt-3 text-xs sm:text-sm">
       <div><dt className="flex items-center gap-1 text-stone-500"><CalendarDays size={14} aria-hidden="true" />Ingreso</dt><dd className="mt-1 font-medium text-stone-800">{formatStockDate(batch.entryDate)}</dd></div>
       <div><dt className="flex items-center gap-1 text-stone-500"><CalendarDays size={14} aria-hidden="true" />Vencimiento</dt><dd className="mt-1 font-medium text-stone-800">{formatStockDate(batch.expirationDate)}</dd></div>
-      {isAdmin && <div className="col-span-2"><dt className="text-stone-500">Precio de compra</dt><dd className="mt-1 font-medium text-stone-800">{formatProductPrice(batch.purchasePrice)}</dd></div>}
+      {isAdmin && <div className="col-span-2"><dt className="text-stone-500">Precio de compra</dt><dd className="mt-1 font-medium text-stone-800">{formatUnitCost(batch.purchasePrice)}</dd></div>}
     </dl>
   </article>
 }

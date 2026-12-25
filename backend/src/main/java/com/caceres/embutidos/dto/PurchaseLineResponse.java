@@ -1,5 +1,7 @@
 package com.caceres.embutidos.dto;
 
+import com.caceres.embutidos.entity.PurchasePresentation;
+import java.time.LocalDate;
 import java.math.BigDecimal;
 
 public record PurchaseLineResponse(
@@ -7,6 +9,12 @@ public record PurchaseLineResponse(
         Long productId,
         int quantity,
         BigDecimal unitCost,
-        BigDecimal subtotal
+        BigDecimal subtotal,
+        PurchasePresentation presentation,
+        int presentationQuantity,
+        int unitsPerPackage,
+        BigDecimal presentationCost,
+        LocalDate entryDate,
+        LocalDate expirationDate
 ) {
 }

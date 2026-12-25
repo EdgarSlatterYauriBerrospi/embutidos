@@ -1,5 +1,10 @@
 package com.caceres.embutidos.entity;
 
+import java.time.LocalDate;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.EnumType;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 import java.math.BigDecimal;
 
 import jakarta.persistence.Column;
@@ -26,6 +31,18 @@ import lombok.Setter;
 @NoArgsConstructor
 public class PurchaseDetail {
 
+    @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.VARCHAR)
+    @Column(length = 16)
+    private PurchasePresentation presentation;
+    private Integer presentationQuantity;
+    private Integer unitsPerPackage;
+    @Column(precision = 12, scale = 2)
+    private BigDecimal presentationCost;
+    private LocalDate entryDate;
+    private LocalDate expirationDate;
+
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -36,8 +53,8 @@ public class PurchaseDetail {
 
     @NotNull
     @DecimalMin("0.00")
-    @Digits(integer = 10, fraction = 2)
-    @Column(nullable = false, precision = 12, scale = 2)
+    @Digits(integer = 10, fraction = 12)
+    @Column(nullable = false, precision = 22, scale = 12)
     private BigDecimal unitCost;
 
     @NotNull

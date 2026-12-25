@@ -14,6 +14,7 @@ public record SaleResponse(
         PaymentMethod paymentMethod,
         String paymentReference,
         Long userId,
+        String registeredByName,
         List<SaleLineResponse> lines,
         SaleStatus status,
         Instant cancellationDate,

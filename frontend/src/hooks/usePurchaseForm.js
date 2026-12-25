@@ -19,6 +19,8 @@ export default function usePurchaseForm(userId, onCompleted) {
     setLines((previous) => [...previous, {
       key: nextKey.current,
       productId: product.id,
+      presentation: 'UNIT',
+      unitsPerPackage: '',
       quantity: '1',
       unitCost: '',
       entryDate: localDateIso(),
@@ -28,7 +30,11 @@ export default function usePurchaseForm(userId, onCompleted) {
   }
 
   function updateLine(key, field, value) {
-    setLines((previous) => previous.map((line) => line.key === key ? { ...line, [field]: value } : line))
+    setLines(previous => previous.map(line => {
+      if (line.key !== key) return line
+      if (field === 'presentation') return { ...line, presentation: value, unitsPerPackage: '', unitCost: '' }
+      return { ...line, [field]: value }
+    }))
     setError('')
   }
 

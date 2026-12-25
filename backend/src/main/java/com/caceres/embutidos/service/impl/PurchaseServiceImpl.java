@@ -2,8 +2,12 @@ package com.caceres.embutidos.service.impl;
 
 import com.caceres.embutidos.config.BusinessTime;
 
+import com.caceres.embutidos.entity.PurchasePresentation;
+import com.caceres.embutidos.exception.BusinessException;
+import java.math.RoundingMode;
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -79,14 +83,22 @@ public class PurchaseServiceImpl implements PurchaseService {
         User user = userRepository.findById(request.userId())
                 .orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + request.userId()));
 
+        // Lock once per product in a stable order, including purchases with repeated batches.
+        Map<Long, Product> products = new HashMap<>();
+        for (Long id : request.lines().stream().map(PurchaseLineRequest::productId).distinct().sorted().toList()) {
+            products.put(id, productRepository.findForUpdateById(id)
+                    .orElseThrow(() -> new ResourceNotFoundException("Product not found with id: " + id)));
+        }
+
         List<ResolvedLine> lines = new ArrayList<>();
         BigDecimal total = BigDecimal.ZERO;
         for (PurchaseLineRequest item : request.lines()) {
-            Product product = productRepository.findById(item.productId())
-                    .orElseThrow(() -> new ResourceNotFoundException("Product not found with id: " + item.productId()));
-            BigDecimal subtotal = item.unitCost().multiply(BigDecimal.valueOf(item.quantity()));
-            lines.add(new ResolvedLine(product, item, subtotal));
-            total = total.add(subtotal);
+            ResolvedLine line = resolve(products.get(item.productId()), item);
+            lines.add(line);
+            total = total.add(line.subtotal());
+            if (total.precision() - total.scale() > 10) {
+                throw new BusinessException("El total supera el importe permitido.");
+            }
         }
 
         Purchase purchase = new Purchase();
@@ -102,25 +114,34 @@ public class PurchaseServiceImpl implements PurchaseService {
             PurchaseDetail detail = new PurchaseDetail();
             detail.setPurchase(purchase);
             detail.setProduct(line.product());
-            detail.setQuantity(line.item().quantity());
-            detail.setUnitCost(line.item().unitCost());
+            detail.setPresentation(line.item().presentation());
+            detail.setPresentationQuantity(line.item().quantity().intValueExact());
+            detail.setPresentationCost(line.item().unitCost());
+            detail.setUnitsPerPackage(line.item().unitsPerPackage().intValueExact());
+            detail.setEntryDate(line.item().entryDate());
+            detail.setExpirationDate(line.item().expirationDate());
+            detail.setQuantity(line.units());
+            detail.setUnitCost(line.unitCost());
             detail.setSubtotal(line.subtotal());
             details.add(purchaseDetailRepository.save(detail));
 
             ProductBatch batch = new ProductBatch();
             batch.setProduct(line.product());
-            batch.setQuantity(line.item().quantity());
+            batch.setQuantity(line.units());
             batch.setEntryDate(line.item().entryDate());
             batch.setExpirationDate(line.item().expirationDate());
-            batch.setPurchasePrice(line.item().unitCost());
+            batch.setPurchasePrice(line.unitCost());
             productBatchRepository.save(batch);
 
             Product product = line.product();
-            product.setStock(Math.addExact(product.getStock(), line.item().quantity()));
+            if (product.getStock() > Integer.MAX_VALUE - line.units()) {
+                throw new BusinessException("El stock supera el límite permitido.");
+            }
+            product.setStock(product.getStock() + line.units());
             productRepository.save(product);
 
             StockMovement movement = new StockMovement();
-            movement.setQuantity(line.item().quantity());
+            movement.setQuantity(line.units());
             movement.setProduct(product);
             movement.setRegisteredBy(user);
             movement.setMovementDate(purchase.getPurchaseDate());
@@ -128,7 +149,7 @@ public class PurchaseServiceImpl implements PurchaseService {
             stockMovementRepository.save(movement);
         }
 
-        long units = lines.stream().mapToLong(line -> line.item().quantity()).sum();
+        long units = lines.stream().mapToLong(line -> line.units()).sum();
         Product single = lines.stream().allMatch(line -> line.product().equals(lines.getFirst().product()))
                 ? lines.getFirst().product() : null;
         String quantity = units == 1 ? "Se registró 1 unidad" : "Se registraron " + units + " unidades";
@@ -171,7 +192,13 @@ public class PurchaseServiceImpl implements PurchaseService {
                         detail.getProduct().getId(),
                         detail.getQuantity(),
                         detail.getUnitCost(),
-                        detail.getSubtotal()
+                        detail.getSubtotal(),
+                        detail.getPresentation() == null ? PurchasePresentation.UNIT : detail.getPresentation(),
+                        detail.getPresentationQuantity() == null ? detail.getQuantity() : detail.getPresentationQuantity(),
+                        detail.getUnitsPerPackage() == null ? 1 : detail.getUnitsPerPackage(),
+                        detail.getPresentationCost() == null ? detail.getUnitCost() : detail.getPresentationCost(),
+                        detail.getEntryDate(),
+                        detail.getExpirationDate()
                 ))
                 .toList();
 
@@ -186,6 +213,29 @@ public class PurchaseServiceImpl implements PurchaseService {
         );
     }
 
-    private record ResolvedLine(Product product, PurchaseLineRequest item, BigDecimal subtotal) {
+    private ResolvedLine resolve(Product product, PurchaseLineRequest item) {
+        boolean individual = item.presentation() == PurchasePresentation.UNIT;
+        BigDecimal factor = item.unitsPerPackage();
+        if (factor == null || (individual && factor.compareTo(BigDecimal.ONE) != 0)) {
+            throw new BusinessException("Cantidad de unidades por presentación incorrecta.");
+        }
+        if (!individual && item.unitCost().signum() <= 0) {
+            throw new BusinessException("El costo debe ser mayor que cero.");
+        }
+        if (item.expirationDate().isBefore(item.entryDate())) {
+            throw new BusinessException("El vencimiento no puede ser anterior al ingreso.");
+        }
+        BigDecimal units = item.quantity().multiply(factor);
+        if (units.compareTo(BigDecimal.valueOf(Integer.MAX_VALUE)) > 0) {
+            throw new BusinessException("La cantidad de unidades supera el máximo permitido.");
+        }
+        // Never reconstruct invoice amounts from rounded per-unit costs.
+        return new ResolvedLine(product, item, units.intValueExact(),
+                item.unitCost().divide(factor, 12, RoundingMode.HALF_UP),
+                item.unitCost().multiply(item.quantity()));
+    }
+
+    private record ResolvedLine(Product product, PurchaseLineRequest item, int units,
+                                BigDecimal unitCost, BigDecimal subtotal) {
     }
 }

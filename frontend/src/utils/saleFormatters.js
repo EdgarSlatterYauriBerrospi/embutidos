@@ -5,5 +5,6 @@ export const formatSaleMoney = formatProductPrice
 export { dateTimeParts as formatSaleDateTime } from './dateTime.js'
 
 export function registeredByLabel(sale, user) {
-  return sale.userId === user?.userId ? user.name : `Usuario #${sale.userId}`
+  const ownName = user && String(sale.userId) === String(user.userId) ? user.name?.trim() : ''
+  return sale.registeredByName?.trim() || ownName || 'Usuario no disponible'
 }

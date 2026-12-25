@@ -319,6 +319,7 @@ public class SaleServiceImpl implements SaleService {
                 sale.getPaymentMethod(),
                 sale.getPaymentReference(),
                 sale.getRegisteredBy().getId(),
+                sale.getRegisteredBy().getName(),
                 lines,
                 effectiveStatus(sale),
                 time.instant(sale.getCancellationDate()),

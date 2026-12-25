@@ -15,12 +15,30 @@ export function availableSuppliers(suppliers) {
   return suppliers.filter((supplier) => supplier.active)
 }
 
+export const presentations = { UNIT: 'Unidad', BOX: 'Caja', PACKAGE: 'Paquete' }
+
+function isIndividual(line) {
+  return (line.presentation ?? 'UNIT') === 'UNIT'
+}
+
+function lineCents(line) {
+  return Math.round(Number(line.unitCost) * 100) * Number(line.quantity)
+}
+
 export function purchaseLineSubtotal(line) {
-  return Number(line.quantity) * Number(line.unitCost)
+  return lineCents(line) / 100
 }
 
 export function purchaseTotal(lines) {
-  return lines.reduce((total, line) => total + (Number.isFinite(purchaseLineSubtotal(line)) ? purchaseLineSubtotal(line) : 0), 0)
+  return lines.reduce((sum, line) => sum + (lineCents(line) || 0), 0) / 100
+}
+
+export function purchasePreview(line) {
+  const factor = isIndividual(line) ? 1 : Number(line.unitsPerPackage)
+  const units = Number(line.quantity) * factor
+  if (!Number.isInteger(factor) || factor < 1 || !Number.isInteger(Number(line.quantity))
+    || units < 1 || units > 2147483647) return null
+  return { units, unitCost: Number(line.unitCost) / factor }
 }
 
 export function validatePurchase({ supplierId, userId, invoiceNumber, lines }) {
@@ -31,9 +49,13 @@ export function validatePurchase({ supplierId, userId, invoiceNumber, lines }) {
   for (const line of lines) {
     if (!Number.isSafeInteger(Number(line.productId)) || Number(line.productId) < 1) return 'Selecciona un producto válido.'
     if (!/^\d+$/.test(String(line.quantity)) || Number(line.quantity) < 1 || Number(line.quantity) > 2147483647) return 'Ingresa una cantidad entera mayor que cero.'
-    if (!decimalCost.test(String(line.unitCost))) return 'Ingresa un costo unitario válido, con hasta dos decimales.'
+    if (!Object.hasOwn(presentations, line.presentation ?? 'UNIT')) return 'Selecciona una presentación válida.'
+    if (!purchasePreview(line)) return 'Revisa las unidades por presentación y la cantidad total.'
+    if (!decimalCost.test(String(line.unitCost)) || (!isIndividual(line) && Number(line.unitCost) <= 0)) return 'Ingresa un costo válido, con hasta dos decimales.'
     if (!isoDate.test(line.entryDate ?? '') || !isoDate.test(line.expirationDate ?? '')) return 'Completa las fechas de ingreso y vencimiento de cada producto.'
+    if (line.expirationDate < line.entryDate) return 'El vencimiento no puede ser anterior al ingreso.'
   }
+  if (purchaseTotal(lines) > 9999999999.99) return 'El total supera el importe permitido.'
   return ''
 }
 
@@ -45,6 +67,10 @@ export function toPurchaseRequest({ supplierId, userId, invoiceNumber, lines }) 
     invoiceNumber: (invoiceNumber ?? '').trim() || null,
     lines: lines.map((line) => ({
       productId: Number(line.productId),
+      ...(!isIndividual(line) && {
+        presentation: line.presentation,
+        unitsPerPackage: Number(line.unitsPerPackage),
+      }),
       quantity: Number(line.quantity),
       unitCost: String(line.unitCost),
       entryDate: line.entryDate,
